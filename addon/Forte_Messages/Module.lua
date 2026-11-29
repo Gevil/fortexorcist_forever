@@ -64,7 +64,7 @@ local Sounds = FX.Messages.Sounds
 local Announce = FX.Messages.Announce
 local Banner = FX.Messages.Banner
 
-local M = { name = "Messages", version = "1.0.5" }
+local M = { name = "Messages", version = "1.0.6" }
 FX.Messages.Module = M
 FX.RegisterModule("Messages", M)
 

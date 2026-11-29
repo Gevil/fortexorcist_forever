@@ -12,7 +12,9 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
-## Unreleased
+## [1.0.6] - 2026-11-29
+
+Fixes for two CurseForge reports: the Warlock plate lock error and blank spell icons.
 
 - **Warlock: locking and unlocking the Healthstone / Soulstone plates no longer throws an error** ("bad argument #2 to '?'
   (Usage: self:RegisterForDrag([buttons])"). The plates passed a wrong argument type to the game's drag setup, which the
