@@ -284,7 +284,7 @@ function Frame:Init()
     if not self.anchor then self:_Build() end
     self:_HookSettings()
     self:ApplyPosition()
-    self:EnableMove(false)
+    self:EnableMove(not self.cfg.locked)
     self:RenderIdle()
 end
 
@@ -543,6 +543,21 @@ function Frame:_AttachTip()
     end)
 end
 
+--- The one place the drag frame's registration is decided.
+--- `RegisterForDrag(buttons: MouseButton)` (SimpleFrameAPIDocumentation.lua
+--- :1053, StrideIndex 1) takes button NAMES, never a boolean -- the client
+--- raises "Usage: self:RegisterForDrag([buttons])" for one. Enabled
+--- registers the left button (the drag button every other add-on frame
+--- uses); disabled calls it with NO arguments, the documented way to
+--- unregister every button.
+local function setDragButtons(frame, enabled)
+    if enabled then
+        frame:RegisterForDrag("LeftButton")
+    else
+        frame:RegisterForDrag()
+    end
+end
+
 --- The mouse law (the source's): the LOCK gates the DRAG (the registration
 --- below), it never disables a frame's mouse -- FW_StartMoving
 --- (Forte_Core/Options.lua:649-656) stamps the cursor and inspects
@@ -551,6 +566,7 @@ end
 --- right-button options release (CD-30) alive on a locked plate.
 function Frame:EnableMove(on)
     self._move = not not on
+    if self.moving and self.anchor then self.anchor:StopMovingOrSizing() end
     self.moving = nil
     if not self.anchor then return end
     self.anchor:SetMovable(not not on)
@@ -559,15 +575,20 @@ function Frame:EnableMove(on)
         drag = CreateFrame("Frame", nil, self.anchor)
         drag:SetAllPoints(self.anchor)
         drag:EnableMouse(true)
-        drag:RegisterForDrag(true)
+        setDragButtons(drag, true)
         drag:SetScript("OnDragStart", function()
             -- FW:StartMoving's press stamp (Forte_Core/Options.lua:649-656,
             -- the Timeline's _StampPress seam): the release-time Moved()
-            -- compare makes CD-30's right-click skip a drag.
+            -- compare makes CD-30's right-click skip a drag. The stamp
+            -- lands first, the lock check second (the source's order and
+            -- the Timeline's), then the anchor -- the plate -- moves.
             self:_StampPress()
+            if self.cfg.locked then return end
             self.moving = true
+            self.anchor:StartMoving()
         end)
         drag:SetScript("OnDragStop", function()
+            self.anchor:StopMovingOrSizing()
             self.moving = nil
             self:SavePosition()
         end)
@@ -577,7 +598,7 @@ function Frame:EnableMove(on)
         -- engine hands the release to the topmost mouse-enabled one.
         self:_WireRightClick()
     end
-    drag:RegisterForDrag(not self.cfg.locked and not not on)
+    setDragButtons(drag, not self.cfg.locked and not not on)
     drag:EnableMouse(not self.cfg.locked and not not on)
 end
 
@@ -727,7 +748,8 @@ end
 function Frame:SetLocked(on)
     on = not not on
     self.cfg.locked = on
-    self:EnableMove(self._move)
+    -- `_move` follows the unlocked state: unlocked = draggable.
+    self:EnableMove(not on)
     self:ApplyMouse()
     if self._pubLock then return end
     local module, key = self.opts and self.opts.module, self.opts and self.opts.lockKey
@@ -1221,7 +1243,7 @@ function Frame:ApplyMouse()
     if self._dragFrame then
         self._dragFrame:EnableMouse(not self.cfg.locked and self._move
             and self.state.enableMouse)
-        self._dragFrame:RegisterForDrag(not self.cfg.locked and self._move
+        setDragButtons(self._dragFrame, not self.cfg.locked and self._move
             and self.state.enableMouse)
     end
 end

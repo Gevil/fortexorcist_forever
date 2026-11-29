@@ -81,6 +81,13 @@ def main(argv):
                 if re.search(r"(?<=[\w$)])\|(?=[\w^(%])", pat) and not re.search(r",\s*\d+\s*,\s*true", rest):
                     bad.append((os.path.relpath(f, ROOT), n, f'pattern "{pat[:40]}"',
                                 "Lua patterns have no | alternation; split into several patterns"))
+            # Argument SHAPE the client rejects (the Warlock plate bug, 2026-11-29):
+            # RegisterForDrag(buttons: MouseButton) takes button NAMES -- a boolean / `not`
+            # expression raises "Usage: self:RegisterForDrag([buttons])"; unregister with NO
+            # arguments. Catalog: SimpleFrameAPIDocumentation.lua :1053.
+            if re.search(r"RegisterForDrag\(\s*(?:true|false|not)\b", code):
+                bad.append((os.path.relpath(f, ROOT), n, "RegisterForDrag(<boolean>)",
+                            "takes MouseButton names; pass \"LeftButton\" or no arguments"))
     for f, n, sym, why in bad:
         print(f"{f}:{n}: {sym} ({why})")
     print(f"[api-lint] {len(files)} files, catalog {len(symbols)} C_ symbols / {len(enums)} enums / "
