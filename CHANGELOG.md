@@ -12,6 +12,17 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## Unreleased
+
+- **Hunter: the Rapid Killing proc shows on the Spell Timer.** After a kill that grants it, the 20 s buff (one charge,
+  spent by your next Aimed Shot, Arcane Shot or Serpent Sting) gets its own row in the self-buff colour. Like every
+  proc the Timer follows, it is read from your buffs, which the game hides during combat, so a proc gained mid-fight
+  appears when combat ends (with the time that is left).
+- **The numbers on Spell Timer rows (`#345 Serpent Sting`) no longer keep growing.** They count up during a fight and
+  start again from 1 when combat ends (rows keep their order and grouping), and when no rows are left.
+
+---
+
 ## [1.0.4] - 2026-11-27
 
 Player-reported fixes (ready splash, Spell Timer filters) and the game data of build 71091.

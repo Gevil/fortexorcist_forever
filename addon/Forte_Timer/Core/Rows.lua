@@ -82,7 +82,7 @@ end
 Rows.rows = {}          -- array 1..rows_n; holes are compacted by Sweep
 Rows.rows_n = 0
 Rows.byKey = {}         -- Laws.RowKey(name, targetKey) -> index
-Rows.nextId = 1         -- the CA:GiveID port: monotonic, recycled from live rows
+Rows.nextId = 1         -- the CA:GiveID port: monotonic while a fight runs; Rows:ResetIds compacts it out of combat
 Rows.links = {}         -- the sort/draw link table, reused every pass
 Rows.options = nil      -- set by Module.lua: the live options/gate table
 
@@ -172,6 +172,80 @@ end
 --- Recycle a target's id when no row of its group survives (spec CA-20).
 function Rows:ReleaseId(targetKey)
     if self._ids then self._ids[targetKey] = nil end
+end
+
+-- ----------------------------------------------------------------- reset --
+--- Scratch for `Rows:ResetIds`, reused across calls (no allocation once warm).
+local resetRows, resetRowsN = {}, 0
+local resetGroups, resetGroupsN = {}, 0
+local resetMap = {}
+
+--- Constant comparator (no closure per sort): ascending row id.
+local function byRowId(a, b) return (a.id or 0) < (b.id or 0) end
+
+--- Renumber every live row's `id` and every per-target group id compactly,
+--- PRESERVING ORDER, so the "#345" labels fall back to "#1".."#n" without any
+--- sort/group/layout change (`Rows:Sorted` keys on `groupKey` order and then
+--- on expiry, never on `row.id`; an order-preserving remap of the group ids
+--- keeps every comparison identical). Sentinel groups (`groupKey <=
+--- Laws.PRIOR_NONE`: self/cooldown/self-debuff/powerup) are left untouched.
+--- Rows of one target still share one group id; a target whose group has no
+--- row left loses its stale `_ids` entry. `nextId` becomes `n + 1`, which is
+--- above every row id AND every group id (a group holds at least one row).
+--- With no rows it is just `nextId = 1` and an empty `_ids`.
+---
+--- CALLER LAW (Module.lua `MaybeResetIds`): out of combat only, never inside
+--- `Rows:Sorted`. Pure plain-number work; returns the live row count.
+function Rows:ResetIds()
+    local rows = self.rows
+    local m = 0
+    for i = 1, self.rows_n do
+        local r = rows[i]
+        if r then
+            m = m + 1
+            resetRows[m] = r
+        end
+    end
+    for i = m + 1, resetRowsN do resetRows[i] = nil end
+    resetRowsN = m
+    if m == 0 then
+        self.nextId = 1
+        if self._ids then wipe(self._ids) end
+        return 0
+    end
+    table.sort(resetRows, byRowId)
+
+    -- the distinct per-target group ids, ascending
+    wipe(resetMap)
+    local g = 0
+    local sentinel = Laws.PRIOR_NONE
+    for i = 1, m do
+        local k = resetRows[i].groupKey
+        if type(k) == "number" and k > sentinel and not resetMap[k] then
+            resetMap[k] = true
+            g = g + 1
+            resetGroups[g] = k
+        end
+    end
+    for i = g + 1, resetGroupsN do resetGroups[i] = nil end
+    resetGroupsN = g
+    table.sort(resetGroups)
+    for j = 1, g do resetMap[resetGroups[j]] = j end
+
+    for i = 1, m do
+        local r = resetRows[i]
+        r.id = i
+        local k = r.groupKey
+        if type(k) == "number" and k > sentinel then r.groupKey = resetMap[k] end
+        resetRows[i] = nil
+    end
+    resetRowsN = 0
+    local ids = self._ids
+    if ids then
+        for key, old in pairs(ids) do ids[key] = resetMap[old] end
+    end
+    self.nextId = m + 1
+    return m
 end
 
 -- ------------------------------------------------------------------ index --

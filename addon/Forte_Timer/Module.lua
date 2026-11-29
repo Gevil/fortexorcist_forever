@@ -768,6 +768,28 @@ function M:Draw()
     d:Update(links, n, self.options, self.skin)
 end
 
+--- The combat read of the id reset: a PLAIN bool or nil. `InCombatLockdown`
+--- through pcall + PlainOrNil; a missing API, a raise or a secret answer is
+--- nil = unknown, and an unknown read means "do nothing" (never reset).
+local function combatRead()
+    if type(InCombatLockdown) ~= "function" then return nil end
+    local ok, v = pcall(InCombatLockdown)
+    if not ok then return nil end
+    v = FX.Compat.PlainOrNil(v)
+    if v == true or v == false then return v end
+    return nil
+end
+
+--- Compact the row/group ids (`Rows:ResetIds`) when the player is KNOWN to be
+--- out of combat. Never runs inside `Rows:Sorted`: its callers are the
+--- combat-end event and the logic pass, both outside the draw pass. Returns
+--- true when it ran.
+function M:MaybeResetIds()
+    if combatRead() ~= false then return false end
+    Rows:ResetIds()
+    return true
+end
+
 function M:Logic()
     local now = self:Clock()
     -- TEST MODE GATES (`/fx test`, Forte_Core/Core/TestMode.lua). The two
@@ -786,6 +808,10 @@ function M:Logic()
         FX.Timer.Casts:Pump(now)
     end
     Rows:Sweep(now)
+    -- A quiet session resets too: no rows left and the counter still high.
+    if Rows.rows_n == 0 and Rows.nextId > 1 then
+        self:MaybeResetIds()
+    end
     -- the 0.5 s safety sweep of the aura law: gated, so it costs nothing while
     -- the client says aura reads are secret
     if not demo then
@@ -1128,6 +1154,11 @@ function M:OnEvent(event, a1, a2, a3, a4)
         -- snapshot above is a read and keeps running.
         if not (FX.TestMode and FX.TestMode:IsActive()) then
             FX.Timer.Reconcile:SweepAll()
+        end
+        -- The id compaction runs AFTER the sweep (which may insert rows) and
+        -- before the kick, so the redraw shows the compact labels.
+        M:MaybeResetIds()
+        if not (FX.TestMode and FX.TestMode:IsActive()) then
             M:Kick()
         end
     elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then
