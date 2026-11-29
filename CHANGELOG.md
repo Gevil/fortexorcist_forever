@@ -12,6 +12,18 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## Unreleased
+
+- **Warlock: locking and unlocking the Healthstone / Soulstone plates no longer throws an error** ("bad argument #2 to '?'
+  (Usage: self:RegisterForDrag([buttons])"). The plates passed a wrong argument type to the game's drag setup, which the
+  game rejects. Unlocking a plate now also really lets you drag it (the position is saved); locking switches dragging off.
+- **Spell icons that stayed blank** (reported on a Paladin) now have fallbacks. The bar, the ready pulse and splash, and the
+  Spell Timer rows look an icon up by name, then by the spell's other data, then by its id; a spell the game cannot answer
+  yet shows a question mark and is retried about once a second until the real icon arrives. `/fx status` shows how each
+  icon was found and lists any spell whose icon is still missing, so a report can be solved.
+
+---
+
 ## [1.0.5] - 2026-11-29
 
 Rapid Killing on the Spell Timer and numbers that restart after combat.

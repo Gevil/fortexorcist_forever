@@ -86,6 +86,48 @@ local TM = FX.Cooldown.TimelineMath
 local D = {}
 FX.Cooldown.Display = D
 
+-- ----------------------------------------------------------- spell icons --
+-- CurseForge report (Paladin, ForteXorcist 1.0.0): the name-only
+-- GetSpellTexture lookup left blank icon slots. The lookup is the shared
+-- FX.Compat.SpellIcon chain (via the Cooldown module's locale-safe key and
+-- the tracked row's data id); a slot with no answer shows the question mark
+-- and retries. `iconStats` is the plain per-session counter table
+-- `/fx status` prints (Module.lua CooldownLine).
+local QUESTION_ICON = FX.Compat.QUESTION_ICON
+local ICON_RETRY = 1               -- seconds between tries per pending slot
+local ICON_STUCK = 10              -- seconds pending before "unresolved"
+local ICON_UNRESOLVED_MAX = 5
+local iconStats = { name = 0, info = 0, id = 0, pending = 0, stuck = 0,
+    unresolved = {} }
+FX.Cooldown.iconStats = iconStats
+
+local function lookupIcon(name)
+    local M = FX.Cooldown.Module
+    if M and M.IconFor then
+        local ok, tex, how = pcall(M.IconFor, name)
+        if ok then return tex, how end
+        return nil
+    end
+    return FX.Compat.SpellIcon(name)
+end
+
+--- Count one resolved lookup (`how`: "name" | "info" | "id") and drop the
+--- name from the unresolved list when it had been listed.
+local function countIcon(how, name)
+    if how then iconStats[how] = iconStats[how] + 1 end
+    local list = iconStats.unresolved
+    for i = #list, 1, -1 do
+        if list[i] == name then table.remove(list, i) end
+    end
+end
+
+-- The pulse's icon argument: the real icon, or nil for a slot still on the
+-- placeholder (SpawnPulse then runs the spark-less flash, m8 law).
+local function pulseIcon(slot)
+    if slot._texPending then return nil end
+    return slot._texPath
+end
+
 -- ------------------------------------------------------------ timeline skin --
 -- Vendored values from ForteXorcist v1.980.8 FW.InstanceDefault.Cooldown
 -- (:1801-1874, GPL-3.0, see addon/Forte_Core/ATTRIBUTION.md).
@@ -1686,6 +1728,8 @@ function D:ReleaseSlot(slot)
         slot._chargeShown = false
         slot.chargeFS:Hide()
     end
+    slot._texPending, slot._texTry, slot._texSince, slot._texStuck =
+        nil, nil, nil, nil
     -- A released icon can not be "the spell you just tried to cast" any
     -- more: the attention window leaves with it (the pending request in
     -- self._steal is pruned by name in the same Update pass).
@@ -1693,6 +1737,35 @@ function D:ReleaseSlot(slot)
     slot.alert:Hide()
     local free = self._free
     free[#free + 1] = slot
+end
+
+--- One pending slot's retry: at most once per second (the slot's own plain
+--- timestamp, the pass's injected clock), swap the real icon in as soon as
+--- the helper answers; after ICON_STUCK seconds without an answer the name
+--- joins the `unresolved` diagnostics list. Allocation-free between tries.
+function D:_RetryIcon(slot, name, now)
+    local last = slot._texTry
+    if now >= last and now - last < ICON_RETRY then return end
+    slot._texTry = now
+    local tex, how = lookupIcon(name)
+    if tex then
+        slot._texPath = tex
+        slot._texPending = nil
+        slot.tex:SetTexture(tex)
+        countIcon(how, name)
+        return
+    end
+    if not slot._texStuck and now - slot._texSince >= ICON_STUCK then
+        slot._texStuck = true
+        iconStats.stuck = iconStats.stuck + 1
+        local list = iconStats.unresolved
+        if #list < ICON_UNRESOLVED_MAX then
+            for i = 1, #list do
+                if list[i] == name then return end
+            end
+            list[#list + 1] = name
+        end
+    end
 end
 
 --- Bind a slot to a row for its first sighting: textures, colours, splash,
@@ -1704,14 +1777,29 @@ end
 function D:BindSlot(slot, e, cx, now)
     slot._name = e.name
     -- A row-carried icon (an item / potion texture: a fileID or a path)
-    -- overrides the spell-icon lookup; nil rows keep the lookup.
-    slot._texPath = e.icon
-        or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(e.name))
-    if slot._texPath then
-        -- The icon texture stays UNTINTED (bar.icon:SetNormalTexture(t5),
-        -- :1400); the category colour rides the segment, spark and text.
-        slot.tex:SetTexture(slot._texPath)
+    -- overrides the spell-icon lookup; nil rows keep the lookup. A different
+    -- name than the slot's last one drops any pending mark.
+    slot._texPending, slot._texTry, slot._texSince, slot._texStuck =
+        nil, nil, nil, nil
+    if e.icon then
+        slot._texPath = e.icon
+    else
+        local tex, how = lookupIcon(e.name)
+        if tex then
+            slot._texPath = tex
+            countIcon(how, e.name)
+        else
+            -- CurseForge report (Paladin): never a blank slot. The
+            -- question mark stands in until _RetryIcon gets an answer.
+            slot._texPath = QUESTION_ICON
+            slot._texPending = true
+            slot._texTry, slot._texSince = now, now
+            iconStats.pending = iconStats.pending + 1
+        end
     end
+    -- The icon texture stays UNTINTED (bar.icon:SetNormalTexture(t5),
+    -- :1400); the category colour rides the segment, spark and text.
+    slot.tex:SetTexture(slot._texPath)
     local col = rowColor(e)
     slot._colorClass = rowClass(e)         -- the SetCategoryColor target
     slot._col = col
@@ -1797,7 +1885,7 @@ function D:SpawnSplash(cx, texPath, col, now)
         s.onUpdate = function() self:_StepSplash(s, GetTime()) end
         pool[#pool + 1] = s
     end
-    s.tex:SetTexture(texPath)
+    s.tex:SetTexture(texPath or QUESTION_ICON)
     s.tex:SetVertexColor(1, 1, 1, 1)      -- the white, untinted splash icon
     s.spark:SetVertexColor(fixIntensity(col[1], col[2], col[3]))  -- :1407, :1418
     -- The Spark[0] gate (:1385; default {[0]=true} :1820): spark + centre
@@ -1867,7 +1955,7 @@ function D:SpawnPulse(name, texPath, col, endAt)
         s.onUpdate = function() self:_StepPulse(s, GetTime()) end
         pool[#pool + 1] = s
     end
-    s.tex:SetTexture(texPath)
+    s.tex:SetTexture(texPath or QUESTION_ICON)
     s.spark:SetVertexColor(fixIntensity(col[1], col[2], col[3]))  -- :1407, :1418
     if texPath and S.SparkOn then s.spark:Show() else s.spark:Hide() end
     s.frame:ClearAllPoints()
@@ -2279,11 +2367,15 @@ function D:Update(entries, now)
             slot.chargeFS:Hide()
         end
 
+        -- A placeholder icon retries the shared helper (throttled, no
+        -- allocation between tries) until the client answers.
+        if slot._texPending then self:_RetryIcon(slot, e.name, now) end
+
         -- Attach a queued ready pulse (OnReady is fed by the Module).
         local endAt = self._ready[e.name]
         if endAt then
             self._ready[e.name] = nil
-            self:SpawnPulse(e.name, slot._texPath, slot._col, endAt)
+            self:SpawnPulse(e.name, pulseIcon(slot), slot._col, endAt)
         end
     end
 
@@ -2300,7 +2392,7 @@ function D:Update(entries, now)
             if endAt and endAt > now then
                 local slot = byName[name]
                 self._ready[name] = nil
-                self:SpawnPulse(name, slot._texPath, slot._col, endAt)
+                self:SpawnPulse(name, pulseIcon(slot), slot._col, endAt)
             end
             self:ReleaseSlot(byName[name])
         end

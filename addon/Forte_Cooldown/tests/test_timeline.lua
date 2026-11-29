@@ -408,6 +408,12 @@ end)
 -- the ready-pulse rendered as a LONE ADD-blend spark flying the bar -- the
 -- visual ghost. Such a pulse degrades to the spark-less flash; an icon-
 -- carrying pulse keeps the source's full visual.
+-- Re-pinned for the CurseForge Paladin report (missing spell icons): a slot
+-- no longer HAS a nil _texPath (it shows the question mark and is
+-- `_texPending`; Timeline's pulseIcon hands the pulse nil for it), and
+-- SpawnPulse draws the question mark instead of a nil texture. The
+-- spark-less law below is unchanged; test_zze_spell_icons.lua pins the
+-- placeholder.
 test("a nil-icon pulse rides the spark-less flash; an icon pulse keeps its glow",
 function()
     Display:Update({}, 500)                      -- retire live pulses

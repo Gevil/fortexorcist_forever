@@ -324,6 +324,76 @@ function Compat.GetItemIcon(itemID)
     return nil
 end
 
+-- The generic placeholder a visible icon frame shows while SpellIcon has no
+-- answer (never a nil texture: a blank slot reads as a broken addon).
+Compat.QUESTION_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+-- A plain texture (fileID number > 0, or non-empty path string), or nil.
+-- Secret / wrong-typed answers are "no answer" (PlainOrNil first: even a
+-- comparison on a secret raises).
+local function plainTexture(v)
+    v = Compat.PlainOrNil(v)
+    local t = type(v)
+    if t == "number" then
+        if v > 0 then return v end
+    elseif t == "string" and v ~= "" then
+        return v
+    end
+    return nil
+end
+
+-- C_Spell.GetSpellTexture(identifier) -> iconID, originalIconID. Raises
+-- (sealed read, junk identifier) are absorbed by the caller's pcall.
+local function readSpellTexture(identifier)
+    local a, b = C_Spell.GetSpellTexture(identifier)
+    return plainTexture(a) or plainTexture(b)
+end
+
+-- C_Spell.GetSpellInfo(identifier) -> SpellInfo{ iconID, originalIconID }
+-- (docs/api: SpellDocumentation `SpellInfo` fields). The table itself may be
+-- secret, so it is classified before any field is touched.
+local function readSpellInfoIcon(identifier)
+    local info = Compat.PlainOrNil(C_Spell.GetSpellInfo(identifier))
+    if type(info) ~= "table" then return nil end
+    return plainTexture(info.iconID) or plainTexture(info.originalIconID)
+end
+
+--- The spell's icon as a plain texture (fileID or path) or nil, plus HOW it
+--- resolved ("name" | "info" | "id"). `name` is the locale-safe identifier
+--- (the Cooldown module's `readKey`: the data name on an English client, the
+--- data id elsewhere); `dataId` is the generated row's id. Chain, each link
+--- in its own pcall + PlainOrNil, a raising/secret/empty answer falls to the
+--- next link: (a) GetSpellTexture(name); (b) GetSpellInfo(name).iconID /
+--- .originalIconID; (c) GetSpellTexture(dataId), then GetSpellInfo(dataId);
+--- (d) nil. CurseForge report (Paladin, ForteXorcist 1.0.0): name-only
+--- lookups left Paladin icon slots blank.
+function Compat.SpellIcon(name, dataId)
+    if not (C_Spell and (C_Spell.GetSpellTexture or C_Spell.GetSpellInfo)) then
+        return nil
+    end
+    if name ~= nil then
+        if C_Spell.GetSpellTexture then
+            local ok, tex = pcall(readSpellTexture, name)
+            if ok and tex then return tex, "name" end
+        end
+        if C_Spell.GetSpellInfo then
+            local ok, tex = pcall(readSpellInfoIcon, name)
+            if ok and tex then return tex, "info" end
+        end
+    end
+    if dataId ~= nil and dataId ~= name then
+        if C_Spell.GetSpellTexture then
+            local ok, tex = pcall(readSpellTexture, dataId)
+            if ok and tex then return tex, "id" end
+        end
+        if C_Spell.GetSpellInfo then
+            local ok, tex = pcall(readSpellInfoIcon, dataId)
+            if ok and tex then return tex, "id" end
+        end
+    end
+    return nil
+end
+
 --- The item's on-use spell as (spellName, spellID), nil where the API is
 --- absent (it is in the sim build) or the item has no use spell. Catalog
 --- C_Item.GetItemSpell(itemInfo): the sim and CooldownMaster accept the

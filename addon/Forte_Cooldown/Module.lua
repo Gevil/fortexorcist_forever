@@ -765,11 +765,16 @@ end
 --- or returns a secret (CodeReview3 m8), and a secret texture is no
 --- poppable icon.
 local function resolveReadyIcon(name)
-    if C_Spell and C_Spell.GetSpellTexture then
-        local ok, v = pcall(C_Spell.GetSpellTexture, readKey(name))
-        if ok then return FX.Compat.PlainOrNil(v) end
-    end
-    return nil
+    return (M.IconFor(name))
+end
+
+--- The bar/pulse/splash icon lookup (Timeline's BindSlot and its pending
+--- retry): the locale-safe key plus the tracked row's data id through the
+--- shared FX.Compat.SpellIcon chain. Returns (texture|nil, how).
+--- CurseForge report (Paladin): a name-only lookup left blank slots.
+function M.IconFor(name)
+    local t = Engine.tracked[name]
+    return FX.Compat.SpellIcon(readKey(name), t and t.dataId)
 end
 
 --- Sweep + dispatch the ready pops: the timeline's ready pulse, the
@@ -809,7 +814,10 @@ function M:ProcessReadyPops(now)
         local category = (info and info.category)
             or (Engine.tracked[name] and Engine.tracked[name].fxClass)
             or "Spell"
+        -- Never nil: a pop whose icon no link of the chain answers still
+        -- hands the Splash / bus listeners the question-mark placeholder.
         local texPath = (info and info.icon) or resolveReadyIcon(name)
+            or FX.Compat.QUESTION_ICON
         -- The Secondary Splash pops the ready icon big on its own window;
         -- nil-guarded, the frame arrives with UI/Splash.lua.
         local splash = FX.Cooldown.Splash
@@ -1158,13 +1166,45 @@ local function readTiersLine()
     return line
 end
 
+--- The suffix of the `Cooldown:` status line: this session's icon outcomes
+--- (FX.Cooldown.iconStats, written by the Timeline's slot binder), ONLY the
+--- non-zero parts, then the names still unresolved after 10 s (up to 5).
+--- Empty when nothing was counted. One line, pasteable in a bug report.
+local function iconStatsSuffix()
+    local st = FX.Cooldown.iconStats
+    if not st then return "" end
+    local parts = ""
+    local function add(label, n)
+        if n and n > 0 then
+            parts = parts .. (parts == "" and "" or ", ") .. label .. " " .. n
+        end
+    end
+    add("by name", st.name)
+    add("by info", st.info)
+    add("by id", st.id)
+    add("pending", st.pending)
+    add("stuck 10s", st.stuck)
+    local line = parts == "" and "" or (" | icons: " .. parts)
+    if #st.unresolved > 0 then
+        line = line .. " | unresolved: " .. table.concat(st.unresolved, ", ")
+    end
+    return line
+end
+
+--- The whole `Cooldown:` status line for `activeCount` live entries (a test
+--- seam; Status prints it).
+function M.CooldownLine(activeCount)
+    local tracked = 0
+    for _ in pairs(Engine.tracked) do tracked = tracked + 1 end
+    return string.format("Cooldown: %d tracked, %d active", tracked, activeCount)
+        .. iconStatsSuffix()
+end
+
 --- `/fx` status hook (Init.lua is not edited; `FX.Cooldown.Module:Status()`
 --- is the entry point). Counts + live entries with remaining seconds.
 function M:Status()
-    local tracked = 0
-    for _ in pairs(Engine.tracked) do tracked = tracked + 1 end
     local active = Engine:Sorted(sortedScratch)
-    FX.Print(string.format("Cooldown: %d tracked, %d active", tracked, #active))
+    FX.Print(M.CooldownLine(#active))
     -- M4: the /fx status probe for the spell-known gate. "not probed"
     -- means IsPlayerSpell/chain was never consulted; the fallback names
     -- say the legacy IsPlayerSpell global was absent on this client.

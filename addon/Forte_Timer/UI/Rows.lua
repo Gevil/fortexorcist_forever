@@ -1279,20 +1279,29 @@ function D:BindRow(link, r, g, o, s, now, barOffset, usewidth, down)
         end
     end
 
-    -- the icon texture, written each bind (:2542).
+    -- the icon texture, written each bind (:2542). CurseForge report
+    -- (Paladin): the name-only lookup was cached as `false` forever and left
+    -- the base slot empty. Now the shared FX.Compat.SpellIcon chain (name,
+    -- then the registry row's data id); an unanswered row shows the
+    -- question mark and asks again at most once per second (a plain
+    -- timestamp on the row, no allocation between tries).
     local tex = row._iconTex
-    if tex == nil then
-        local texture
-        local ok = pcall(function()
-            texture = C_Spell and C_Spell.GetSpellTexture
-                and C_Spell.GetSpellTexture(row.name)
-        end)
-        tex = (ok and FX.Compat.PlainOrNil(texture)) or false
-        row._iconTex = tex
+    if not tex then
+        local last = row._iconTry
+        if last == nil or now < last or now - last >= 1 then
+            row._iconTry = now
+            local reg = FX.Timer.Registry and FX.Timer.Registry.entries[row.name]
+            local found = FX.Compat.SpellIcon(row.name, reg and reg.dataId)
+            if found then
+                row._iconTex = found
+                tex = found
+            end
+        end
     end
+    tex = tex or FX.Compat.QUESTION_ICON
     if r._tex ~= tex then
         r._tex = tex
-        if r.icon._tex and tex then r.icon._tex:SetTexture(tex) end
+        if r.icon._tex then r.icon._tex:SetTexture(tex) end
     end
 
     -- the spark at barval*width from the bar's left edge (:2536-2540, D5).
