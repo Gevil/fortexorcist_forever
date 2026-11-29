@@ -12,7 +12,9 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
-## Unreleased
+## [1.0.5] - 2026-11-29
+
+Rapid Killing on the Spell Timer and numbers that restart after combat.
 
 - **Hunter: the Rapid Killing proc shows on the Spell Timer.** After a kill that grants it, the 20 s buff (one charge,
   spent by your next Aimed Shot, Arcane Shot or Serpent Sting) gets its own row in the self-buff colour. Like every
