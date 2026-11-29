@@ -4,7 +4,7 @@
 --   (hotfix push 114408; assets/db_inputs/spell_store_inputs.json (gzip JSON); built by tools/extract_store.py -- 71091 values win; absent fields = the store carries no row, mythicsim stands)
 --   MIXED per-group stamps (extract_store.py --allow-mixed; the headline is the newest): druid 71091@114408, hunter 71091@114405, items 71139@114448, mage 71091@114405, paladin 71091@114405, priest 71091@114405, racials 71091@114405, rogue 71091@114405, shaman 71091@114405, shared 71091@114405, warlock 71091@114405, warrior 71091@114405
 -- Dev notes: tools/overrides_devnotes_2026-11-03.json (Blizzard WoW Forever Beta Development Notes - Updated November 2, post 9 (Kaivax, 2026-11-03; changes since the October 15 beta update); https://us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes-%E2%80%93-updated-november-2/2360696/9) -- post-9 values the captured data does not carry, applied AFTER the 71091 layer; delete a row the day a store capture carries the value (hotfix-watch)
--- Regenerated: 2026-11-27T14:35:52+00:00
+-- Regenerated: 2026-11-29T12:25:16+00:00
 -- 71091 overlay changes in this file (7):
 --   Intimidation: { id = 19577, name = "Intimidation", durationMs = 15000, cooldownMs = 60000, gcdMs = 1500 } -> { id = 19577, name = "Intimidation", durationMs = 15000, cooldownMs = 60000, cooldownCategory = 1132, gcdMs = 1500 }
 --   Raptor Strike: { id = 415343, name = "Raptor Strike", cooldownMs = 6000, cooldownCategory = 40, gcdMs = 1500, rank = "Rank 8" } -> { id = 14266, name = "Raptor Strike", cooldownMs = 6000, cooldownCategory = 40, rank = "Rank 8" }
@@ -16,13 +16,15 @@
 -- Post-9 dev-notes values applied (2):
 --   Berserking: cooldownMs None -> 180000, durationMs None -> 15000 -- post 9: "measured on the LIVE client by the addon owner (ForteXorcist session 2026-11-06, recorded in Forte_Cooldown/Core/Engine.lua's retired RACIALS table at commit d490e2e: 'Berserking (Orc/Troll): 180 s real (hand-measured, the live 70790 store carries no Cooldowns row for any Berserking id)'); the November dev notes list Berserking only in the 'cooldowns we did NOT change' family note (docs/research/forever-dev-notes-2026-11-03.md), so no post-9 line restates the value; review-10 M2. durationMs 15000 (2026-11-14, Berserking not on the Spell Timer): 'Troll Berserking 15 s' (the 26/27 Oct dev notes, docs/research/forever-dev-notes-2026-11-03.md section 1 racials row) + wowsims/forever sim/core/racials.go berserkingAura Duration 15 s, wowsims commit 264068ee (2026-10-27); NOT yet confirmed on the live client tooltip"
 --   Rapid Regeneration: cooldownMs None -> 180000 -- post 9: "measured on the LIVE client by the addon owner (ForteXorcist session 2026-11-06, recorded in Forte_Cooldown/Core/Engine.lua's retired RACIALS table at commit d490e2e: 'Rapid Regeneration (Dwarf): 180 s real'); the November dev notes do not restate it; review-10 M2"
--- Pinned picks (5); the spell list's `_pins` force the picked row -- the rank law stands for every other name (wave M3a law, see the generator docstring):
+-- Pinned picks (6); the spell list's `_pins` force the picked row -- the rank law stands for every other name (wave M3a law, see the generator docstring):
 --   Raptor Strike -> 14266 (Rank 8 trainer row (ON_NEXT_SWING attr0 0x40004, GCD 0, category 40 / 6000 ms); the rank law lands on the BaseLevel-0 ladder 415343 (GCD 1500, no next-swing bit) which no character knows, so the id-path known gate can never match it (live-hunter-2026-11-09.md §3.2))
 --   Serpent Sting -> 13555 (Rank 8 trainer row, 15000 ms / 3000 ms tick; the rank law lands on the BaseLevel-0 helper row 425737 (12000 ms, pre-hotfix 111/tick); the Nov 3 hotfix retuned the 1978..13555 (+25295 book) ladder (docs/research/live-hunter-2026-11-09.md §3.1))
+--   Rapid Killing -> 415407 (the proc BUFF row: Family 9, DurationMs 20000, MaxStack 1, ProcCharges 1 (the next Aimed Shot / Arcane Shot / Serpent Sting spends the charge; wowsims registerRapidKilling). The same name is also the talent 415405 (no duration, the SpellLevel-60 rank row) and the Family-3 aura 415817 (no values); the ladder only reaches 415407 through the companion-shadow rule (bare 415405 outranks it on level), so the pick is pinned to stay on the 20 s buff row if a later pull reorders the rank/level tiers)
 --   Summon Hawk -> 1293527 (the store's Rank 4 (L60, the rank the class book carries); the family-9 (pet-control) ladder -- the Arcane Shot family-5 ladder is where the SHARED 6 s cooldown lives (category 1173, CategoryCooldownMs 6000), which is why the row carries `_shares` (review-10 M2, the shared-cooldown fact this pin records))
 --   Berserking -> 20554 (all four 70790 rows (20554/23505/24378/1286304) are value-less name shells (no Cooldowns row), so the bare-row tiebreak rides the arbitrary max-id shell; 20554 is the id measured 180 s on the live client (tools/overrides_devnotes_2026-11-03.json, owner session 2026-11-06; review-10 M2/m4))
 --   Rapid Regeneration -> 1260270 (the store's 1260270 is a value-less name shell (no Cooldowns row); the id is pinned to record the measured subject of the 180 s dev-notes fact (tools/overrides_devnotes_2026-11-03.json, owner session 2026-11-06; review-10 M2/m4))
--- Feed overrides (1); the spell list's `_feeds` force the `noTarget` feed where the captured effect shape cannot speak (tools/gen_spell_data.py, 2026-11-10):
+-- Feed overrides (2); the spell list's `_feeds` force the `noTarget` feed where the captured effect shape cannot speak (tools/gen_spell_data.py, 2026-11-10):
+--   Rapid Killing (415407) noTarget = true (a self proc buff on the hunter (its one effect targets the caster, [1,0]); the generator derives noTarget from that shape today, but the 71091 store capture carries no row for 415407 and cannot confirm it, so the owner-requested feed states it explicitly (a self row keyed to the enemy target would be retired when that enemy dies; verified-derived == stated, 2026-11-29))
 --   Berserking (20554) noTarget = true (the racial is a self haste buff (+10% attack and cast speed on the caster); the store's four name shells (20554/23505/24378/1286304) carry no Effects/Targets, so the generator cannot derive the feed -- without this the Spell Timer row would be keyed to the current enemy target and retired when it dies (2026-11-14, Berserking not shown on the Spell Timer))
 -- Shared cooldowns (`_shares`: a cast of either starts both bars, Forte_Cooldown/Core/Engine.lua's partner walk):
 --   Summon Hawk starts the cooldown of Arcane Shot too
@@ -35,7 +37,7 @@
 -- 71091-sourced rows: no row in the 1.60.1.70425 pull, the row is the 71091 store's capture of the name (2; the source-eligible rows are the Warlock pet kit (docs/research/forever-data-gaps.md G6) and the M3a racials group (the racial shells the 70425 pull names under other keys):
 --   Berserking (20554)
 --   Rapid Regeneration (1260270)
--- Feed columns (docs/design-spell-timer.md §3.4; read by Forte_Timer/Core/Registry.lua `Build`): `tickEvery` = the periodic effect's period in SECONDS (`Effects[].PeriodMs`), `maxStack` = the aura's stack cap when above 1 (the live store's `MaxStack` WINS over the base row's -- the LIVE-WINS law, tools/gen_spell_data.py `row_feeds`), `noTarget` = every captured effect targets the CASTER (effect `Target[0]` == 1). Feed sources (wave I-2b, docs/research/upstream-data-2026-11-03.md §7.5): the row's own base `Effects` answer first, a 71091-picked row inherits the same-id base row's shape, and the 71091 overlay's own feed captures (per-id `periodMs`/`targetCode`) fill what neither can speak to (tools/overrides_71091.json). This file: 10 tickEvery, 3 maxStack, 19 noTarget.
+-- Feed columns (docs/design-spell-timer.md §3.4; read by Forte_Timer/Core/Registry.lua `Build`): `tickEvery` = the periodic effect's period in SECONDS (`Effects[].PeriodMs`), `maxStack` = the aura's stack cap when above 1 (the live store's `MaxStack` WINS over the base row's -- the LIVE-WINS law, tools/gen_spell_data.py `row_feeds`), `noTarget` = every captured effect targets the CASTER (effect `Target[0]` == 1). Feed sources (wave I-2b, docs/research/upstream-data-2026-11-03.md §7.5): the row's own base `Effects` answer first, a 71091-picked row inherits the same-id base row's shape, and the 71091 overlay's own feed captures (per-id `periodMs`/`targetCode`) fill what neither can speak to (tools/overrides_71091.json). This file: 10 tickEvery, 3 maxStack, 20 noTarget.
 --   feeds [19263] Deterrence: noTarget
 --   feeds [415320] Flanking Strike: maxStack = 3
 --   feeds [3045] Rapid Fire: noTarget
@@ -49,6 +51,7 @@
 --   feeds [1233451] Trick Shots: maxStack = 4, noTarget
 --   feeds [28758] Stalker's Ally: noTarget
 --   feeds [14296] Black Arrow: tickEvery = 2
+--   feeds [415407] Rapid Killing: noTarget
 --   feeds [1299447] Aspect of the Beast: noTarget
 --   feeds [5118] Aspect of the Cheetah: noTarget
 --   feeds [469145] Aspect of the Falcon: noTarget
@@ -107,6 +110,7 @@ ForteXorcist.Data.Hunter = {
   [1233451] = { id = 1233451, name = "Trick Shots", maxStack = 4, noTarget = true, durationMs = 12000 },
   [28758] = { id = 28758, name = "Stalker's Ally", noTarget = true, durationMs = 4000 },
   [14296] = { id = 14296, name = "Black Arrow", tickEvery = 2, durationMs = 30000, gcdMs = 1500, rank = "Rank 2" },
+  [415407] = { id = 415407, name = "Rapid Killing", noTarget = true, durationMs = 20000 },
   -- aspects
   [1299447] = { id = 1299447, name = "Aspect of the Beast", noTarget = true, durationMs = -1, gcdMs = 1500, rank = "Rank 4" },
   [5118] = { id = 5118, name = "Aspect of the Cheetah", noTarget = true, durationMs = -1, gcdMs = 1500 },
@@ -190,6 +194,7 @@ ForteXorcist.Data.HunterByName = {
   ["Trick Shots"] = 1233451,
   ["Stalker's Ally"] = 28758,
   ["Black Arrow"] = 14296,
+  ["Rapid Killing"] = 415407,
   ["Aspect of the Beast"] = 1299447,
   ["Aspect of the Cheetah"] = 5118,
   ["Aspect of the Falcon"] = 469145,

@@ -299,6 +299,10 @@ local KIND_RULES = {
         -- wave M3a racials: the Dwarf self-heal/haste window (the `^Regeneration`
         -- term is start-anchored, the racial name starts with "Rapid").
         "^Rapid Regeneration",
+        -- 2026-11-29: the Hunter proc buff Rapid Killing (415407, 20 s, one
+        -- charge on the next Aimed/Arcane/Serpent shot): a self window, and
+        -- the `^Rapid Fire` term does not reach it (different second word).
+        "^Rapid Killing",
         "^Deterrence", "^Feign Death", "^Eagle Eye", "^Precision",
         "^Clever Strikes", "^Trick Shots", "^Heart of the Lion",
         "^Arcane Infused", "^Beast of the Unseen Path", "^Stalker's Ally",
