@@ -12,7 +12,9 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
-## Unreleased
+## [1.0.8] - 2026-12-05
+
+Macro re-presses no longer double a bar; game data to build 71309.
 
 - **Spell Timer: pressing a macro again no longer makes a spell show "gone" and then a second bar** (reported with Berserking and Rapid Fire after a macro that casts them was pressed while they were still active). The game answers a cast it refuses (still on cooldown, not ready) with a "failed" event for that spell's name, and the Timer took it as the running bar having failed: it greyed the live bar and the next aura check added another. A refused cast now only clears its own pending record; an interrupted cast still marks its bar as before.
 - **Game data to build 1.60.1.71309** (Blizzard's Hunter hotfixes of 2026-12-04): **Strider Kick** now shares its cooldown with Aimed Shot and Multi-Shot (casting any of them starts the other two on the bar); **Volley** is tracked, with its new 30 s cooldown; Shaman **Elemental Mastery** cooldown 3 min -> 2 min; items refreshed to the 2026-12-05 hotfixes (Gnomish Battle Chicken trinket cooldown, Dark Rune shares Demonic Rune's 2 min cooldown).
