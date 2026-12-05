@@ -12,6 +12,15 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## Unreleased
+
+- **Spell Timer: no more piles of identical bars for a buff several players can put on you** (reported with four
+  "Trueshot Aura" bars when other hunters were nearby). With several auras of one name on you, each with its own
+  expiry, the Timer used to treat the earlier-expiring ones as the buff being re-applied for a shorter time, fading the
+  row and starting a new one on every sweep. It now follows the longest-lasting one and ignores same-length siblings.
+
+---
+
 ## [1.0.6] - 2026-11-29
 
 Fixes for two CurseForge reports: the Warlock plate lock error and blank spell icons.

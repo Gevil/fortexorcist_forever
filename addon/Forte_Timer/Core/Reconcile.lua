@@ -53,11 +53,17 @@ Reconcile.throttle = 0.25           -- coalesce a UNIT_AURA burst
 Reconcile.lastSweep = {}            -- [token] = stamp
 Reconcile.counts = { reads = 0, plain = 0, secret = 0, raised = 0, adopted = 0,
     extended = 0, refreshed = 0, removed = 0, refused = 0, grace = 0, added = 0,
-    learned = 0, skipped = 0 }
+    learned = 0, skipped = 0, kept = 0 }
 
 --- The bulk readers' fallback collector, allocated once on the first
 --- byIndex sweep and reused ever after (docs/perf.md §4 fix 4).
 Reconcile._byIndexScratch = nil
+
+--- The SweepBulk sibling-collapse scratch (one fact per aura NAME, latest
+--- expiration wins): maps by name plus the first-seen names array and its
+--- cursor, allocated once and reused (the allocation law above).
+Reconcile._bestExp, Reconcile._bestKey, Reconcile._bestTotal = nil, nil, nil
+Reconcile._bestStacks, Reconcile._bestNames, Reconcile._bestN = nil, nil, 0
 
 --- The injectable readers (tests, and the fallback shapes):
 ---   byName(unit, spellName, filter) -> AuraData | nil
@@ -235,6 +241,9 @@ function Reconcile:SweepRow(row, token, filter, now)
         self.counts.extended = self.counts.extended + 1
     elseif verdict == "refresh" then
         self.counts.refreshed = self.counts.refreshed + 1
+    elseif verdict == "kept" then
+        -- a sibling instance of the same buff (Rows:OnAuraFact): no change
+        self.counts.kept = self.counts.kept + 1
     end
     return verdict
 end
@@ -357,41 +366,87 @@ function Reconcile:SweepBulk(token, filter, now)
     end
     local n = 0
     if type(list) == "table" then
+        -- THE SIBLING-COLLAPSE LAW (owner bug report 2026-12-05: four
+        -- identical "Trueshot Aura" bars). Several friendly casters put
+        -- several auras of ONE name on the player, each with its own
+        -- expirationTime. Fed one by one to the one `(name, "none")` row they
+        -- made it flip between the refresh and extend arms on every sweep.
+        -- The list is first collapsed to ONE fact per name: the LATEST
+        -- expiration, the buff's effective window (`0`, the permanent
+        -- spelling, outranks every positive window; a tie keeps the first
+        -- listed). Plain numbers only, in module-scope scratch maps cleared
+        -- by the names cursor, so a sweep still allocates nothing (the
+        -- allocation law above). An aura whose fields are not plain, or whose
+        -- name is not a tracked string, never enters the pass, as before.
+        local bestExp = self._bestExp
+        if not bestExp then
+            bestExp = {}
+            self._bestExp = bestExp
+            self._bestKey, self._bestTotal = {}, {}
+            self._bestStacks, self._bestNames = {}, {}
+            self._bestN = 0
+        end
+        local bestKey, bestTotal = self._bestKey, self._bestTotal
+        local bestStacks, names = self._bestStacks, self._bestNames
+        -- clear what an earlier (possibly raised) pass left behind
+        for i = 1, self._bestN do
+            local k = names[i]
+            bestExp[k], bestKey[k], bestTotal[k], bestStacks[k] = nil, nil, nil, nil
+            names[i] = nil
+        end
+        local count = 0
+        self._bestN = 0
         for _, aura in ipairs(list) do
             local expire, total, stacks = self:ReadFact(aura, now)
             local name = aura and plain(aura.name)
             if type(name) == "string" and expire ~= nil
                 and FX.Timer.Registry.IsTracked(name) then
-                -- A cast row is keyed by the target's NAME, the sweep's token
-                -- by "target": without this match every confirmed aura made a
-                -- SECOND row for the same mob (live 2026-11-06: two Hunter's
-                -- Mark bars, one under a "target" header). Adopt the cast row
-                -- for the unit the token holds now; insert only when none.
-                local guid = self:TokenGuid(token)
-                local existing = findRowForUnit(self, name, token)
-                local row, verdict
-                if existing then
-                    row = existing
-                    verdict = self.rows:OnAuraFact(existing, expire,
-                        total or math.max(0, expire - now), stacks, now,
-                        token, nil, guid)
-                else
-                    row, verdict = self.rows:InsertFromAura(name,
-                        (token == "player") and "none" or token,
-                        expire, total
-                            or math.max(0, expire - now), stacks, token, nil, now,
-                        -- The confirming read's identity (the original's
-                        -- `st[i][11] = guid`, :1161): nil when the client gives
-                        -- no plain UnitGUID, which leaves the row guid-less and
-                        -- its break fail-open.
-                        guid)
+                local key = (expire == 0) and math.huge or expire
+                local at = bestKey[name]
+                if at == nil then
+                    count = count + 1
+                    names[count] = name
+                    self._bestN = count
                 end
-                if row and verdict == "inserted" then
-                    added = added + 1
-                    self.counts.added = self.counts.added + 1
+                if at == nil or key > at then
+                    bestKey[name], bestExp[name] = key, expire
+                    bestTotal[name], bestStacks[name] = total or false, stacks or false
                 end
-                n = n + 1
             end
+        end
+        for i = 1, count do
+            local name = names[i]
+            local expire = bestExp[name]
+            local total, stacks = bestTotal[name] or nil, bestStacks[name] or nil
+            -- A cast row is keyed by the target's NAME, the sweep's token
+            -- by "target": without this match every confirmed aura made a
+            -- SECOND row for the same mob (live 2026-11-06: two Hunter's
+            -- Mark bars, one under a "target" header). Adopt the cast row
+            -- for the unit the token holds now; insert only when none.
+            local guid = self:TokenGuid(token)
+            local existing = findRowForUnit(self, name, token)
+            local row, verdict
+            if existing then
+                row = existing
+                verdict = self.rows:OnAuraFact(existing, expire,
+                    total or math.max(0, expire - now), stacks, now,
+                    token, nil, guid)
+            else
+                row, verdict = self.rows:InsertFromAura(name,
+                    (token == "player") and "none" or token,
+                    expire, total
+                        or math.max(0, expire - now), stacks, token, nil, now,
+                    -- The confirming read's identity (the original's
+                    -- `st[i][11] = guid`, :1161): nil when the client gives
+                    -- no plain UnitGUID, which leaves the row guid-less and
+                    -- its break fail-open.
+                    guid)
+            end
+            if row and verdict == "inserted" then
+                added = added + 1
+                self.counts.added = self.counts.added + 1
+            end
+            n = n + 1
         end
     end
     return n, added

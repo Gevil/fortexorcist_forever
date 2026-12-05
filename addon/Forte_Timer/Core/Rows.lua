@@ -67,6 +67,11 @@ FX.Timer.Rows = Rows
 
 local Laws = FX.Timer.Laws
 
+--- How close two aura `duration`s must be to be the same buff (seconds). Sibling
+--- instances of one buff carry one duration; the slack only absorbs float noise
+--- and a client rounding the field (see Rows:OnAuraFact's sibling-instance law).
+local SIBLING_TOTAL_TOL = 1
+
 --- Forte_Core/Core/TestMode.lua's tag reader. The four public legs of the row
 --- machine (FX_TIMER_FADING / TIMER_EXPIRED / TIMER_BROKEN and the
 --- announce channel) skip a row the `/fx test` demo invented, and the tag is a
@@ -551,6 +556,9 @@ end
 ---  refresh shorter by more than MAXLAG (:924, ST-25): fade the row REMOVED
 ---           (it keeps drawing, fading out) and insert a fresh row with the
 ---           fact's window, marked confirmed.
+---  kept    a refresh-shaped fact on a SELF row with the SAME total: a sibling
+---           instance of the same buff from another caster (below). Nothing
+---           moves, nothing fades, nothing is inserted.
 ---
 --- `unitToken`/`raidMark`/`guid` are the identity the confirming read saw
 --- (the original's col 27/19/11, `:1159-1164`: "the row is FILLED IN (guid,
@@ -586,6 +594,26 @@ function Rows:OnAuraFact(row, factExpire, factTotal, stacks, now,
         if type(stacks) == "number" then row.stacks = stacks end
         if type(unitToken) == "string" then row.unitToken = unitToken end
         return "extend", delta
+    end
+    -- THE SIBLING-INSTANCE LAW (owner bug report 2026-12-05: four identical
+    -- full bars "Trueshot Aura"). With several friendly casters the player
+    -- wears several auras of ONE name, one per source, each with its own
+    -- expirationTime and the SAME duration. A sweep hands them to this one
+    -- `(name, "none")` row in turn; a sibling that expires EARLIER than the
+    -- row's window by more than MAXLAG is another instance of the same buff,
+    -- not a re-application: a genuine re-application of an aura yields a
+    -- LATER expiry (the extend arm), never an earlier one with the same
+    -- total. So a SELF row whose fact total equals the row's own (within
+    -- SIBLING_TOTAL_TOL) keeps its window: no fade, no insert -- else every
+    -- 2 Hz sweep flip-flopped refresh/extend and left a pile of fading +
+    -- live rows. Every other refresh stays exactly as before: target
+    -- debuffs (targetKey is a unit name), element-keyed rows, a fact with
+    -- no plain total, and a total that differs (a real re-application at a
+    -- different rank/duration).
+    if verdict == "refresh" and row.targetKey == "none"
+        and type(factTotal) == "number" and type(row.total) == "number"
+        and math.abs(factTotal - row.total) <= SIBLING_TOTAL_TOL then
+        return "kept", delta
     end
     -- refresh (:924 + the ST-25 law "the row is removed and re-inserted: new
     -- icon, new fade")
