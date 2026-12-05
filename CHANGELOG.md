@@ -12,7 +12,9 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
-## Unreleased
+## [1.0.7] - 2026-12-05
+
+One bar per buff when several players give you the same aura.
 
 - **Spell Timer: no more piles of identical bars for a buff several players can put on you** (reported with four
   "Trueshot Aura" bars when other hunters were nearby). With several auras of one name on you, each with its own
