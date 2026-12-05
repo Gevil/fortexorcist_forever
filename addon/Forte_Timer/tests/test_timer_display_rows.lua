@@ -67,8 +67,15 @@ end
 --- installs, and for the same reason: the sim's GetTime advances in whole
 --- seconds, which is a shown value changing under a measurement.
 local clock
+--- A WHOLE-second base, on purpose. Several tests seed windows that sit on an
+--- exact schedule boundary (9 s of a 3 s tick schedule); with the raw
+--- fractional `GetTime()` the subtraction `(base + 9) - base` is not exactly 9,
+--- and the renderer's `ceil(barval / interval)` flips the "next" mark for that
+--- boundary frame. Measured 2026-12-05: pinning the fraction to .4 fails
+--- 'Next Tick only draws the one mark...' every time, .0/.2/.6/.8/.97 pass --
+--- the gate hit it once in 1.0.8's run. Same flake class as test_spell_icons.
 local function epoch()
-    return GetTime()
+    return math.floor(GetTime())
 end
 local function installClock(base)
     clock = { base }
