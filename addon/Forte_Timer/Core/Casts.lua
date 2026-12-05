@@ -705,7 +705,7 @@ end
 --- says so (code-review-5 m3: a parameter named `target` on a slot that
 --- receives a GUID is the contract-lie class this review exists to catch --
 --- the name is the documentation of a slot a reader will otherwise trust).
-function Casts:OnFailed(spellID, _sourceKey, now)
+function Casts:OnFailed(spellID, _sourceKey, now, stray)
     now = now or self:Clock()
     local name = self:NameOf(spellID)
     if type(name) ~= "string" then return end
@@ -718,6 +718,23 @@ function Casts:OnFailed(spellID, _sourceKey, now)
             table.remove(self.queue, i)
             break
         end
+    end
+    -- THE STRAY-FAILED LAW (owner bug report 2026-12-05, screenshot: a grey
+    -- "gone" row AND a live 9.2 s row for both Berserking and Rapid Fire after
+    -- a macro `/cast Berserking /cast Rapid Fire ...` was pressed again while
+    -- both buffs were up). The client answers a cast attempt it refuses (on
+    -- cooldown, "not ready yet", GCD) with UNIT_SPELLCAST_FAILED for that
+    -- spell NAME. A failed attempt never landed, so it never made a row of its
+    -- own (rows are born at SUCCEEDED): any row of that name belongs to an
+    -- EARLIER cast that did land and is still up. Flashing it "gone" killed a
+    -- healthy bar, and the next aura sweep re-inserted it from the real buff
+    -- (hence two rows). So a plain FAILED retires its queue record (above)
+    -- and stops; only INTERRUPTED -- a cast or channel that WAS running --
+    -- goes on to the fail band below.
+    if stray then
+        self:InitStatus()
+        self.status.strayFailed = (self.status.strayFailed or 0) + 1
+        return
     end
     -- No queued record (the SUCCEEDED already consumed it, the common case for
     -- an interrupt after the landing): the payload of FAILED/INTERRUPTED carries

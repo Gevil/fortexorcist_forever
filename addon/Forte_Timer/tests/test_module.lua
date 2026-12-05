@@ -225,6 +225,29 @@ function()
     assertEquals(1, D.rows[1].bar:GetAlpha())
 end)
 
+test("UNIT_SPELLCAST_FAILED (a refused attempt) leaves the live row, INTERRUPTED flashes it",
+function()
+    installClock(21500)
+    Rows:Clear()
+    Casts:Erase()
+    dispatch("UNIT_SPELLCAST_SENT", "player", "River Crocolisk", "G:7", 425737)
+    dispatch("UNIT_SPELLCAST_SUCCEEDED", "player", "G:7", 425737, 9)
+    clock[1] = clock[1] + Laws.SETTLE + 0.01
+    M:Logic()
+    local row = Rows:Find("Serpent Sting", "River Crocolisk")
+    assertNotNil(row)
+    dispatch("UNIT_SPELLCAST_FAILED", "player", "G:8", 425737, "SPELL_FAILED_NOT_READY")
+    clock[1] = clock[1] + Laws.CANCEL_SETTLE + 0.01
+    M:Logic()
+    assertEquals(Laws.NORMAL, row.state)
+    assertEquals(1, #Rows:AllForName("Serpent Sting"))
+    dispatch("UNIT_SPELLCAST_INTERRUPTED", "player", "G:7", 425737)
+    clock[1] = clock[1] + Laws.CANCEL_SETTLE + 0.01
+    M:Logic()
+    assertEquals(Laws.FAILED, row.state)
+    Rows:Clear()
+end)
+
 test("UNIT_AURA on the target runs the gated sweep, not a read in combat",
 function()
     installClock(22000)

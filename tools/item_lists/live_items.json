@@ -2,11 +2,11 @@
  "_meta": {
   "what": "Live-game item data the pinned mythicsim 70425 files do not carry. Read by tools/gen_item_data.py; with the mythicsim data + the spell overlay it is the generator's whole input, so generation is deterministic.",
   "report": "docs/research/live-items-procs-2026-11-09.md (first layer) + docs/research/live-items-procs-2026-11-21.md (items leg 71037 pass)",
-  "source_db": "wowsims/forever d0ba78b81e1e302392cacf5c7d5e7eecb05cf6a0 assets/database/db.json (items leg 1.60.1.71037 @ hotfix push 114326), item import wowsims commit 42cb97b037",
+  "source_db": "wowsims/forever d0ba78b81e1e302392cacf5c7d5e7eecb05cf6a0 assets/database/db.json (items leg 1.60.1.71037 @ hotfix push 114326), item import wowsims commit 42cb97b037 | 2026-12-05 additions: wowsims/forever 2c0626a7e0 assets/database/db.json (items leg 1.60.1.71139 with hotfixes as of 2026-12-05)",
   "source_store": "wowsims/forever d0ba78b8 assets/db_inputs/spell_store_inputs.json (gzip JSON); Builds.items 1.60.1.71037, Hotfixes.items 114326 (the spell groups of the same file stay at 1.60.1.70959 @ 114286)",
-  "items_build": "1.60.1.71037",
+  "items_build": "1.60.1.71139",
   "items_hotfix_push": 114326,
-  "refreshed": "2026-11-21",
+  "refreshed": "2026-12-05",
   "rows_note": "Rows whose source cites wowsims 5f766b07 were added on 2026-11-10 (items leg 70862 @ 113890); the 2026-11-21 pass re-diffed every row against d0ba78b8 with tools/diff_live_items.py and found them still true (the one divergence, Counterattack Lodestone's window, is the documented override below). Rows citing d0ba78b8 are the 2026-11-21 additions.",
   "slotType": "composed from the db.json integer enums in the field order of gen_item_data.SLOT_FIELDS (type, hand_type, weapon_type, ranged_weapon_type, armor_type). Checked against mythicsim items.jsonl on the 6626 ids both carry: 30 differ (handType 1/2 is ambiguous in the db enum on 7 weapons, 23 more differ on other fields); none of the 10 rows used here is among them.",
   "categories": "category ids / category cooldowns of on-use rows are NOT emitted (the gen_item_data law: shared-category lockouts of on-use rows stay out); consumables carry them",
@@ -137,6 +137,15 @@
    "durationMs": 30000,
    "slotType": "ItemTypeTrinket",
    "source": "wowsims/forever 5f766b07af5f140a2e3c357b7a655eff2c4d53e4 assets/database/db.json (items leg 1.60.1.70862 @ hotfix push 113890); Wowhead Forever tooltip (5 Min Cooldown) (report s2)"
+  },
+  {
+   "itemId": 10725,
+   "name": "Gnomish Battle Chicken",
+   "cooldownMs": 1800000,
+   "buffId": 23133,
+   "buffName": "Gnomish Battle Chicken (23133)",
+   "slotType": "ItemTypeTrinket",
+   "source": "wowsims/forever 2c0626a7e0855cb4cbc60abd13b3bad722959586 assets/database/db.json item 10725 (itemEffects[0].onUse cooldownMs 1800000, categoryId 2267); first seen 2026-12-01 (wowsims ffc604eaf4, docs/evidence/EV-0241-gnomish-battle-chicken.md). NO durationMs on purpose: the 90 s is the summoned Battle Chicken pet, not an aura on the player, so the Timer must not predict a bar for it (report forever-changes-2026-12-05)"
   },
   {
    "itemId": 10646,
@@ -1125,6 +1134,19 @@
      "name": "Distilled Firewater",
      "cooldownMs": 60000,
      "categoryCooldownMs": 60000
+    }
+   ]
+  },
+  {
+   "group": "rune",
+   "selection": "Dark Rune, category 1153 (120 s), the Demonic Rune shape (shared conjured-rune cooldown)",
+   "source": "wowsims/forever 2c0626a7e0855cb4cbc60abd13b3bad722959586 assets/database/db.json consumables id 20520 (itemEffects buffId 27869, onUse categoryId 1153 categoryCooldownMs 120000); wowsims 140dffa291 'Add Dark Rune beside Demonic Rune' 2026-12-03 (spell 27869 rows equal Demonic Rune's 16666)",
+   "rows": [
+    {
+     "itemId": 20520,
+     "name": "Dark Rune",
+     "categoryCooldownMs": 120000,
+     "categoryId": 1153
     }
    ]
   }

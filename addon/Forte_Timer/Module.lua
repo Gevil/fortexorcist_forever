@@ -1120,8 +1120,9 @@ function M:OnEvent(event, a1, a2, a3, a4)
             C:OnSucceeded(a3)
         end
     elseif event == "UNIT_SPELLCAST_FAILED" then
-        -- (unitTarget, castGUID, spellID, reason, ...)
-        C:OnFailed(a3, a2)
+        -- (unitTarget, castGUID, spellID, reason, ...) -- a REFUSED attempt
+        -- (macro re-press on cooldown): `stray` = true, Casts:OnFailed.
+        C:OnFailed(a3, a2, nil, true)
     elseif event == "UNIT_SPELLCAST_INTERRUPTED" then
         -- (unitTarget, castGUID, spellID)
         C:OnFailed(a3, a2)

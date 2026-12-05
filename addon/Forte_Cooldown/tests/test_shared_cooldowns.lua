@@ -99,7 +99,12 @@ end
 -- Bloodthirst+Shield Slam 971; Druid Feral Charge+Skull Bash 2182.
 local EXPECTED_GROUPS = {
     DRUID   = { "2182=Feral Charge|Skull Bash" },
-    HUNTER  = { "2=Aimed Shot|Multi-Shot",
+    -- 2026-12-05 (build 71309): Strider Kick joined category 2 -- Blizzard's
+    -- Hunter hotfix of 2026-12-04 ("Strider Kick now shares a cooldown with
+    -- Aimed Shot and Multi-Shot", docs/research/forever-changes-2026-12-05.md)
+    -- and wowsims d847055372 (Strider Kick an 8 s category-2 cooldown; Aimed
+    -- Shot / Multi-Shot hold it for 6 s).
+    HUNTER  = { "2=Aimed Shot|Multi-Shot|Strider Kick",
                 "411=Explosive Trap|Freezing Trap|Frost Trap|Immolation Trap",
                 "1173=Arcane Shot|Summon Hawk",
                 "2368=Enchanted Flare|Flare" },
@@ -255,17 +260,38 @@ test("a trap cast starts all four traps (one 30 s group)", function()
     end)
 end)
 
-test("Multi-Shot starts Aimed Shot, and back (shared 6 s, category 2)", function()
+test("Multi-Shot starts Aimed Shot and Strider Kick, and back (category 2)", function()
     withClass("HUNTER", function()
         cast("HUNTER", "Multi-Shot")
         local aimed = Engine.entries["Aimed Shot"]
         assertNotNil(aimed, "Multi-Shot did not start Aimed Shot")
         near(6, aimed.duration)
-        assertEquals(2, countEntries(), "Arcane Shot (1173) is a different group")
+        assertNotNil(Engine.entries["Strider Kick"],
+            "Multi-Shot did not start Strider Kick (shared since 71309)")
+        assertEquals(3, countEntries(), "Arcane Shot (1173) is a different group")
         wipe(Engine.entries)
         cast("HUNTER", "Aimed Shot")
         assertNotNil(Engine.entries["Multi-Shot"])
+        assertNotNil(Engine.entries["Strider Kick"])
         assertNil(Engine.entries["Arcane Shot"])
+    end)
+end)
+
+test("a Strider Kick cast starts Aimed Shot and Multi-Shot, and nothing else", function()
+    withClass("HUNTER", function()
+        cast("HUNTER", "Strider Kick")
+        local own = Engine.entries["Strider Kick"]
+        assertNotNil(own, "the cast spell has no bar")
+        near(8, own.duration)
+        assertNotNil(Engine.entries["Aimed Shot"], "Strider Kick did not start Aimed Shot")
+        assertNotNil(Engine.entries["Multi-Shot"], "Strider Kick did not start Multi-Shot")
+        assertNil(Engine.entries["Arcane Shot"])
+        assertEquals(3, countEntries())
+        -- The one-hop rule starts a partner with its OWN length (Aimed/Multi
+        -- 6 s); Blizzard's real Strider Kick lockout on them is 8 s. The next
+        -- plain read anchors the true window (Engine header); pinned so a
+        -- later per-pair length is a deliberate change.
+        near(6, Engine.entries["Aimed Shot"].duration)
     end)
 end)
 

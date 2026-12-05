@@ -194,6 +194,48 @@ function()
     Rows:Clear()
 end)
 
+--- Owner bug report 2026-12-05: a macro `/cast Berserking /cast Rapid Fire`
+--- pressed again while both buffs were up made the client answer each refused
+--- attempt with UNIT_SPELLCAST_FAILED for the spell NAME. The fail band then
+--- flashed the LIVE row "gone" and the aura sweep re-inserted a second one.
+--- A refused attempt never landed, so it owns no row.
+test("a refused re-cast (stray UNIT_SPELLCAST_FAILED) leaves a live self buff alone",
+function()
+    buildHunterRegistry()
+    local o = opts()
+    Rows.options = o
+    Rows:Clear()
+    installClock(3100)
+    Casts.resolveName = function(id) return id == 3045 and "Rapid Fire" end
+    Casts:Init(Rows, o)
+    -- the first press lands and makes the row
+    Casts:OnSent(nil, 3045, 3100)
+    Casts:OnSucceeded(3045, 3100)
+    Casts:Pump(3100 + Laws.SETTLE + 0.01)
+    local row = Rows:Find("Rapid Fire", "none")
+    assertNotNil(row)
+    assertEquals(Laws.NORMAL, row.state)
+    -- the second press, 5.8 s later, is refused. Two shapes of the event:
+    -- with a queue record (SENT fired first) ...
+    local strayBefore = (Casts.status and Casts.status.strayFailed) or 0
+    Casts:OnSent(nil, 3045, 3105.8)
+    Casts:OnFailed(3045, "FxG-9", 3105.8, true)
+    Casts:Pump(3105.8 + Laws.CANCEL_SETTLE + Laws.SETTLE + 0.5)
+    assertEquals(Laws.NORMAL, row.state, "a refused attempt must not flash the live row")
+    assertEquals(0, #Casts.queue, "the refused attempt's own record is retired")
+    -- ... and with none (the refusal comes before SENT)
+    Casts:OnFailed(3045, "FxG-10", 3106.5, true)
+    Casts:Pump(3106.5 + Laws.CANCEL_SETTLE + Laws.SETTLE + 0.5)
+    assertEquals(Laws.NORMAL, row.state)
+    assertEquals(1, #Rows:AllForName("Rapid Fire"), "still exactly one row")
+    assertEquals(strayBefore + 2, Casts.status.strayFailed)
+    -- the same row is still FADED by an INTERRUPT (a cast that was running)
+    Casts:OnFailed(3045, "FxG-11", 3107)
+    Casts:Pump(3107 + Laws.CANCEL_SETTLE + 0.01)
+    assertEquals(Laws.FAILED, row.state, "an interrupt still flashes the row")
+    Rows:Clear()
+end)
+
 -- -------------------------------------------------------- the reconcile law --
 --- The three verdicts of §3.5, on a row inserted by hand so the clock is exact.
 local function seededRow(name, target, duration, castTime, kind)
