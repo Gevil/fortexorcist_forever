@@ -98,12 +98,12 @@ test("Advanced: the labels are the source's strings", function()
             by[wd.spec.key] = wd.spec.label
         end
     end
-    -- Forte_Core/Localization.lua :497, :500, :502, :347, :440.
+    -- The labels are plain player words (the 2026-12-06 copy pass).
     assertEquals("Show startup text", by.ShowStartupText)
     assertEquals("Expand all", by.ExpandSubcats)
-    assertEquals("Load expanded", by.LoadExpandSubcats)
-    assertEquals("Animate auto-scrolling", by.AnimateScroll)
-    assertEquals("Frame level (strata)", by.CooldownStrata)
+    assertEquals("Remember open/folded sections", by.LoadExpandSubcats)
+    assertEquals("Smooth scrolling", by.AnimateScroll)
+    assertEquals("Frame level", by.CooldownStrata)
 end)
 
 -- ======================================================== the login line ===
@@ -294,8 +294,8 @@ test("ExpandSubcats is the fold law of a fresh page build", function()
     S:Set("Advanced", "ExpandSubcats", false)
     O:InvalidatePage(foldPage)
     O:Open(foldPage)
-    assertEquals(true, sectionOf(foldPage, "Some Tips").bar.collapsed
-        == false, "the tips line of a page never folds")
+    assertEquals(true, sectionOf(foldPage, "Some Tips").bar.collapsed,
+        "Expand all off: the tips fold like every section but the first")
     assertEquals(false, sectionOf(foldPage, "Basics").bar.collapsed,
         "folded by default EXCEPT from the 'Basics' (the option's own words)")
     assertEquals(true, sectionOf(foldPage, "Frame Appearance").bar.collapsed,

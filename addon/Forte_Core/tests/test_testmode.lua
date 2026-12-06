@@ -513,7 +513,8 @@ test("the mode refuses to start in combat and prints the reason", function()
     assertTrue(refusals >= 1)
     local sawReason = false
     for _, line in ipairs(printed) do
-        if line:find("NOT started") and line:find("combat") then
+        if line:find("did not start because you are in combat", 1, true)
+            and line:find("Run /fx test again after the fight.", 1, true) then
             sawReason = true
         end
     end

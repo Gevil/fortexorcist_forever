@@ -155,10 +155,13 @@ FX.Cooldown.TimelineSkin = {
     BarTexture = TEX .. "Aluminium",          -- FW.Default.Texture
     BarColor = { 1, 1, 1, 0.20 },             -- BarColor: white a 0.20
     -- TextColor (tag labels): the APPEARANCE row "Bar text"
-    -- (Forte_Cooldown.lua:1765, FWL.BAR_TEXT, Localization.lua:1019),
-    -- default {1,1,1,0.20} (:1838). The source's only consumer is the
+    -- (Forte_Cooldown.lua:1765, FWL.BAR_TEXT, Localization.lua:1019). The
+    -- source default is {1,1,1,0.20} (:1838); that left the scale labels
+    -- nearly invisible, so the shipped default is 0.90 (the same value the
+    -- Options page registers). The drawn alpha is exactly this setting.
+    -- The source's only consumer is the
     -- time-tag path (SetTimeTags :1270, :1289) -- D:SetTextColor.
-    TextColor = { 1, 1, 1, 0.20 },
+    TextColor = { 1, 1, 1, 0.90 },
     TimeFormatAlt = true,                     -- General AltTimeFormat:
                                               -- m:ss for EVERY time. The
                                               -- original's default is ON
@@ -294,16 +297,37 @@ local FONT_SIZE = 11
 local ICON_FONT_SIZE = FONT_SIZE - 1   -- FW IconFont = Font size - 1 (:1810)
 local ICON_FONT_FLAGS = "OUTLINE"
 
+-- B2 scale labels: the icon text's outline flag (they ride the same bar
+-- background), and the overlap rule's
+-- metrics: an estimated glyph width (0.6 em), the clear gap between two
+-- labels, and the one-line extent a label has along a VERTICAL bar's axis.
+local TAG_FONT_FLAGS = ICON_FONT_FLAGS
+local TAG_CHAR_W = FONT_SIZE * 0.6
+local TAG_GAP = 2
+local TAG_LINE_H = FONT_SIZE + 2
+
 D.fontFile = nil   -- set by validateFont() in Init; nil = template fallback
 
 local ANCHOR_W, ANCHOR_H = S.Width, 20
 local DEFAULT = { point = "CENTER", relPoint = "CENTER", x = 0, y = -150, locked = true }
 
---- The overlap-lane cap (m3, code-review-10): the perpendicular step of the
---- render pass is `lane * 0.75 * Height`, so the cap is the geometry budget --
---- lane 3 is the last step off the axis (a 2.25-icon-width reach at H=24), and
---- icons crowded past it fold into the last lane. 3 == four lanes.
+--- Overlap lanes (A5). Icons whose axis spans would overlap step off the bar
+--- axis in the PERPENDICULAR direction: lane 0 rides the bar, lane 1 sits one
+--- step above it (right of it on a vertical bar), lane 2 one step below
+--- (left), lane 3 two steps above. The step is LANE_STEP icon sizes; icons
+--- crowded past lane 3 stay on lane 3 and overlap (the honest degraded state).
+--- LANE_SIDE[lane] is the signed number of steps: + = above/right.
 local LANE_MAX = 3
+local LANE_STEP = 0.6      -- perpendicular step / icon size
+local LANE_GAP = 2         -- px of clear air between two icons of one lane
+local LANE_SIDE = { [0] = 0, 1, -1, 2 }
+
+-- Scratch for the per-frame lane pass (module scope: nothing is allocated per
+-- frame). `laneOrder` holds the bound slots ordered along the axis; it is
+-- cleared by length after every pass. `laneEnd[l]` is the far edge of the
+-- last icon on lane l.
+local laneOrder = {}
+local laneEnd = { [0] = 0, 0, 0, 0 }
 
 -- Frame scale/alpha inputs (OP-06 header fields + General FrameAlpha/
 -- FrameScale), module-local so the setters are safe to call before Init
@@ -592,7 +616,7 @@ function D:_TagSlot(i, text, axisOff)
         fs:SetJustifyH("CENTER")
         self.tagFS[i] = fs
     end
-    applyFont(fs, FONT_SIZE)
+    applyFont(fs, FONT_SIZE, TAG_FONT_FLAGS)
     fs:SetText(text)
     local c = S.TextColor
     fs:SetTextColor(c[1], c[2], c[3], c[4])
@@ -605,16 +629,26 @@ end
 
 --- The custom tags on the power curve + the original's trailing Max tag
 --- (SetTimeTags :1279-1293 draws s.Max itself at the right end after the
---- >= Max tags break out of the loop).
+--- >= Max tags break out of the loop). B2: each label carries its unit
+--- (TM.tagText) and a label that would touch its neighbour at the current
+--- bar size is dropped (TM.tagsFit; the origin end wins). Runs on a config
+--- change, never per frame.
 function D:BuildTags()
+    local list = TM.tags(S.CustomTags, S.Width, S.Height, S.Max, S.Loga)
+    list[#list + 1] = {
+        value = S.Max,
+        x = TM.pos(S.Max, S.Width, S.Height, S.Max, S.Loga),
+    }
+    for i = 1, #list do list[i].text = TM.tagText(list[i].value) end
+    TM.tagsFit(list, TAG_CHAR_W, TAG_GAP, S.Vertical and TAG_LINE_H or nil)
     local n = 0
-    for _, tag in ipairs(TM.tags(S.CustomTags, S.Width, S.Height, S.Max, S.Loga)) do
-        n = n + 1
-        self:_TagSlot(n, tag.label, S.Inset + tag.x - S.Width * 0.5)
+    for i = 1, #list do
+        local tag = list[i]
+        if tag.keep then
+            n = n + 1
+            self:_TagSlot(n, tag.text, S.Inset + tag.x - S.Width * 0.5)
+        end
     end
-    n = n + 1
-    self:_TagSlot(n, TM.tagLabel(S.Max),
-        S.Inset + TM.pos(S.Max, S.Width, S.Height, S.Max, S.Loga) - S.Width * 0.5)
     for i = n + 1, #self.tagFS do
         if self.tagFS[i]:IsShown() then self.tagFS[i]:Hide() end
     end
@@ -820,16 +854,19 @@ function D:Reset()
 end
 
 --- `/fx lock|unlock|reset`. Returns true when handled (Init.lua wires this).
+--- Lock/unlock set the Cooldown bar's own lock, which SetLocked publishes to
+--- the settings store (Cooldown.Lock + General.GlobalLock); the Secondary
+--- Splash window, the Spell Timer, the Hunter bars and the Warlock frames
+--- follow GlobalLock from there, so the message names the whole set.
 function D:Slash(cmd)
     cmd = (cmd or ""):lower()
     if cmd == "lock" then
         self:SetLocked(true)
-        FX.Print("cooldown display locked")
+        FX.Print("Forte bars locked.")
         return true
     elseif cmd == "unlock" then
         self:SetLocked(false)
-        FX.Print("cooldown display unlocked -- drag the |cff" .. FX.CONST.HEX.ACCENT
-            .. "Forte Cooldowns|r bar, then /fx lock")
+        FX.Print("Forte bars unlocked: drag them where you want, then /fx lock.")
         return true
     elseif cmd == "reset" then
         self:Reset()
@@ -1003,14 +1040,14 @@ function D:SetBgColor(col)
 end
 
 --- `TextColor` (the APPEARANCE row "Bar text", Forte_Cooldown.lua:1765,
---- FWL.BAR_TEXT, default {1,1,1,0.20} :1838): the colour of the TIME-TAG
+--- FWL.BAR_TEXT, default {1,1,1,0.90} here, 0.20 in the source :1838): the colour of the TIME-TAG
 --- text -- the source's only consumer is the tag path
 --- (`tag:SetTextColor(unpack(s.TextColor))`, SetTimeTags :1270, :1289).
 --- Re-tints every live tag string (hidden pool strings ride along, so a
 --- tag built later reads the same skin colour).
 function D:SetTextColor(col)
     if type(col) ~= "table" then return end
-    S.TextColor = { col[1] or 1, col[2] or 1, col[3] or 1, col[4] or 0.2 }
+    S.TextColor = { col[1] or 1, col[2] or 1, col[3] or 1, col[4] or 0.9 }
     local c = S.TextColor
     for i = 1, #(self.tagFS or {}) do
         self.tagFS[i]:SetTextColor(c[1], c[2], c[3], c[4])
@@ -1222,7 +1259,7 @@ function D:SetBarFont(path)
     self.fontFile = validateFontFile(path)
     D.fontFile = self.fontFile
     for i = 1, #(self.tagFS or {}) do
-        applyFont(self.tagFS[i], FONT_SIZE)
+        applyFont(self.tagFS[i], FONT_SIZE, TAG_FONT_FLAGS)
     end
     for i = 1, #(self.slots or {}) do
         local slot = self.slots[i]
@@ -2071,6 +2108,7 @@ function D:_GroupItems(entries, n)
         it.v = entries[i].v
         it.slot = self._islot[i]   -- the slot bound to this entry THIS pass
         it.alpha = 1
+        it.lane = it.slot._cl
     end
     for i = n + 1, #items do
         wipe(items[i])
@@ -2149,18 +2187,56 @@ function D:_RotateFocus(sig, count, now)
     return st
 end
 
---- One icon's place on the axis (shared by the full pass and the motion
---- pass): the anchor triple of `x` plus the lane's perpendicular step,
---- dirty-checked on (x, point, lane).
+--- One icon's place (shared by the full pass and the motion pass): the
+--- anchor triple of the axis position `x` plus the lane's perpendicular
+--- step (LANE_SIDE[lane] * LANE_STEP icon sizes; + = above, right on a
+--- vertical bar -- Flip mirrors only the axis, never the side). Dirty-checked
+--- on (x, point, step).
 function D:_PlaceIcon(slot, x, lane)
     local point, ox, oy = axisPoint(x)
-    local step = lane * S.Height * 0.75
+    local step = LANE_SIDE[lane] * LANE_STEP * iconSize()
     if S.Vertical then ox = ox + step else oy = oy + step end
-    if slot._cx ~= x or slot._cp ~= point or slot._cl ~= lane then
-        slot._cx, slot._cp, slot._cl = x, point, lane
+    if slot._cx ~= x or slot._cp ~= point or slot._cs ~= step then
+        slot._cx, slot._cp, slot._cs = x, point, step
         slot.frame:ClearAllPoints()
         slot.frame:SetPoint(point, self.bar, point, ox, oy)
     end
+end
+
+--- The lane pass (A5): ONE call per Motion frame. `n` bound slots in
+--- self._islot already carry `_mx` (the axis position). The slots are copied
+--- into the module-scope `laneOrder` and insertion-sorted by `_mx` in place
+--- (the engine feed is ordered by finish time, which is monotonic with the
+--- axis, so the sort is one O(n) scan on the normal feed; it only moves
+--- anything for a row that rides `rechargeEnd` out of endTime order). Then
+--- each icon in axis order takes the lowest lane (0..2) whose previous icon's
+--- far edge, plus LANE_GAP, is at or before this icon's near edge; no free
+--- lane -> lane 3 (overlap accepted). Writes `slot._cl`; allocates nothing.
+function D:_AssignLanes(n)
+    local slots = self._islot
+    local ih = iconSize()
+    for i = 1, n do
+        local slot = slots[i]
+        local x = slot._mx
+        local j = i - 1
+        while j >= 1 and laneOrder[j]._mx > x do
+            laneOrder[j + 1] = laneOrder[j]
+            j = j - 1
+        end
+        laneOrder[j + 1] = slot
+    end
+    for l = 0, LANE_MAX do laneEnd[l] = -math.huge end
+    for i = 1, n do
+        local slot = laneOrder[i]
+        local x = slot._mx
+        local lane = LANE_MAX
+        for l = 0, LANE_MAX - 1 do
+            if laneEnd[l] + LANE_GAP <= x then lane = l break end
+        end
+        laneEnd[lane] = x + ih
+        slot._cl = lane
+    end
+    for i = n, 1, -1 do laneOrder[i] = nil end
 end
 
 --- The segment's GEOMETRY (anchors + TexCoord slice, shared by the full
@@ -2264,9 +2340,6 @@ function D:Update(entries, now)
     local byName, islot, seen = self._byName, self._islot, self._seen
     wipe(seen)
     local cross = nil          -- earliest moment a row parked beyond Max enters the curve
-    local lanes = self._lanes
-    if not lanes then lanes = {}; self._lanes = lanes end
-    for k in pairs(lanes) do lanes[k] = nil end
 
     for i = 1, n do
         local e = entries[i]
@@ -2300,27 +2373,12 @@ function D:Update(entries, now)
         -- edge of the bar it is measured from and in which direction:
         -- icon centre = origin + pos(t) + ih/2 = t9, the very right edge of
         -- the segment span.
-        -- Overlap lanes: icons whose axis positions fall within one icon width
-        -- of an earlier icon (same-cooldown casts, a trap family) step sideways
-        -- off the axis instead of hiding each other. The AXIS position stays
-        -- true; only the perpendicular offset changes.
-        --
-        -- m3 (code-review-10): the walk is CAPPED at LANE_MAX. An unbounded
-        -- lane count is unbounded geometry -- a dense log-scale tail (a dozen
-        -- near-ready icons inside one icon width: a trap burst, the shared
-        -- Arcane Shot / Summon Hawk windows) chained lanes 0..11 and drew
-        -- icons ~165 px off the axis at H=18, over neighbouring UI. Past the
-        -- cap the icons FOLD into the last lane (they overlap each other,
-        -- the honest degraded state; the axis position stays true, as it
-        -- always is). Max perpendicular reach: LANE_MAX * 0.75 * H = 2.25 * H.
-        local lane = 0
-        while lanes[lane] and math.abs(x - lanes[lane]) < H do lane = lane + 1 end
-        if lane > LANE_MAX then lane = LANE_MAX end
-        lanes[lane] = x
-        self:_PlaceIcon(slot, x, lane)
-        -- What the per-frame motion pass reads (Display:Motion): the cached
-        -- end time; the lane stays a full-pass fact.
+        -- The icon is PLACED by the motion pass (Display:Motion, which the
+        -- full pass ends in): the axis position is pos(t) and the lane is a
+        -- function of the clock too (_AssignLanes). What it reads from here
+        -- is the cached end time.
         slot._mEnd = finishAt
+        slot._mx, slot._mv = x, v          -- what _AssignLanes reads
         if remaining > Max then
             local c = finishAt - Max
             if not cross or c < cross then cross = c end
@@ -2401,6 +2459,10 @@ function D:Update(entries, now)
     -- Overlap groups + cross-fade focus (TimelineMath.group, original
     -- :554-637). Singletons keep alpha 1. m5: the groups list and its
     -- sub-lists are the Display's own scratch, reused every pass.
+    -- A5: the lanes come FIRST (the same pass Motion runs every frame):
+    -- icons in different lanes do not overlap on screen, so only icons of
+    -- one lane group and cross-fade (TM.group reads `lane`).
+    self:_AssignLanes(n)
     local items = self:_GroupItems(entries, n)
     local groups = TM.group(items, H, self._groupsScratch)
     local xfSeen = self._seenScratch or {}
@@ -2498,7 +2560,7 @@ end
 
 --- The per-frame MOTION PASS (PLAN §11.13): everything of the bar that is a
 --- pure function of time -- from numbers the full pass cached (slot `_mEnd`
---- end time, `_cl` lane, `_mLeft` the slot whose centre is the segment's
+--- end time, `_mLeft` the slot whose centre is the segment's
 --- left border, `_fadeStart`, `_alertEnd`, the group's committed focus
 --- state `_mG`/`_mMi`) and the clock. The full pass calls this same function
 --- at its own `now`, so both passes write the same value at the same
@@ -2506,9 +2568,11 @@ end
 --- _PlaceIcon/_PlaceSegment), the segment colour alpha (a function of the
 --- position factor), the icon alpha = fade-in ramp x group cross-fade
 --- (_FocusAt, pure), and the attention spark (_UpdateAttention, pure).
---- Time base: ONE `now` per frame. No client reads, no strings, no tables,
---- no sort; the icon's time/charge text and glows are children of the icon
---- frame and travel with it. Returns true while anything is still
+--- Time base: ONE `now` per frame. No client reads, no strings, no tables;
+--- the lane pass (_AssignLanes) is an in-place insertion sort plus a lane
+--- walk over a module-scope scratch, O(n) on the ordered feed. The icon's
+--- time/charge text and glows are children of the icon frame and travel
+--- with it. Returns true while anything is still
 --- animating (travelling, fading in, cross-fading, attention); the Module
 --- removes the render script on false.
 function D:Motion(now)
@@ -2523,8 +2587,12 @@ function D:Motion(now)
         local slot = slots[i]
         local remaining = slot._mEnd - now
         if TM.moves(remaining, Max) then active = true end
-        local x, v = TM.place(remaining, W, H, Max, Loga)
-        slot._mx, slot._mv = x, v
+        slot._mx, slot._mv = TM.place(remaining, W, H, Max, Loga)
+    end
+    self:_AssignLanes(n)
+    for i = 1, n do
+        local slot = slots[i]
+        local x, v = slot._mx, slot._mv
         self:_PlaceIcon(slot, x, slot._cl)
         local left = slot._mLeft
         if left then

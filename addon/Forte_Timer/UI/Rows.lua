@@ -124,6 +124,12 @@ local function validateFontFile(path)
     return nil
 end
 
+--- B1 text style: the OUTLINE flag for the bar texts and the group header,
+--- and the near-white header grey. Applied once when a pooled string is
+--- created, never per Update.
+local TEXT_FLAGS = "OUTLINE"
+local HEADER_GREY = 0.92
+
 --- Time-column width estimate (characters x size x 0.55), used ONLY while the
 --- font is pending and a row has no earlier good measure.
 local function estimateTextWidth(text, size)
@@ -591,8 +597,8 @@ function D:AcquireGroup(i)
     end
     local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     FX.Compat.ApplyFont(label, self.fontFile and skin.LabelFont[1],
-        skin.LabelFont[2], nil, "GameFontHighlightSmall")
-    label:SetTextColor(1, 1, 1, 1)
+        skin.LabelFont[2], TEXT_FLAGS, "GameFontHighlightSmall")
+    label:SetTextColor(HEADER_GREY, HEADER_GREY, HEADER_GREY, 1)
     label:SetJustifyH("CENTER")
     local mark = f:CreateTexture(nil, "OVERLAY")
     mark:SetTexture(skin.RaidMark)
@@ -665,12 +671,15 @@ function D:AcquireRow(i)
     local dummy = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     for _, fs in ipairs({ nameFS, timeFS, dummy }) do
         FX.Compat.ApplyFont(fs, self.fontFile and skin.Font[1], skin.Font[2],
-            nil, "GameFontHighlightSmall")
+            fs ~= dummy and TEXT_FLAGS or nil, "GameFontHighlightSmall")
     end
+    -- B1: white text with an outline reads on every bar colour. The user's
+    -- Normal colour (skin.NormalColor, default white) is applied by BindRow
+    -- the first time the row is drawn and wins over this default.
     nameFS:SetTextColor(1, 1, 1, 1)
     nameFS:SetJustifyH("CENTER")
     nameFS:SetPoint("CENTER", bar, "CENTER", 0, 0)
-    timeFS:SetTextColor(1, 1, 1, skin.TimeAlpha)
+    timeFS:SetTextColor(1, 1, 1, 1)
     timeFS:SetJustifyH("LEFT")
     timeFS:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, 0)
     timeFS:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 2, 0)
@@ -1248,7 +1257,7 @@ function D:BindRow(link, r, g, o, s, now, barOffset, usewidth, down)
         r._ncR, r._ncG, r._ncB = nc[1], nc[2], nc[3]
         local nr, ng, nb = Laws.FixIntensity(nc[1], nc[2], nc[3])
         r.nameFS:SetTextColor(nr, ng, nb, 1)
-        r.timeFS:SetTextColor(nc[1], nc[2], nc[3], s.TimeAlpha)
+        r.timeFS:SetTextColor(nc[1], nc[2], nc[3], 1)
     end
 
     -- the fill: the smoothed drawn-expire time over the compressed scale

@@ -196,9 +196,9 @@ local function colours(s, colourKey, colourLabel, colourTip)
     s.COL({ module = M, key = colourKey, label = colourLabel,
         tip = colourTip })
     s.COL({ module = M, key = "BarColor", label = "Plate colour",
-        tip = "The dark-purple plate wash (default the original's SoulstoneBgColor .31/0/.62/.75). Applied live." })
+        tip = "The wash behind the text on the plate (default dark purple). Applied live." })
     s.COL({ module = M, key = "BgColor", label = "Background colour",
-        tip = "Plate backdrop (default the original's SoulstoneBgColor .31/0/.62/.75). Applied live." })
+        tip = "The backdrop of the plate (default dark purple, 75% opaque). Applied live." })
 end
 
 -- ------------------------------------------------------------------ pages --
@@ -208,14 +208,14 @@ local PAGES = {
         colourKey = "PURPLE", enableKey = "ShardEnable",
         view = "Shards",           -- C4: the page's live lock frame
         tips = {
-            "The soul shard count, read from the bags (the power bar is the second source).",
-            "The plate is the count (x<n>); the label right of it prints <n> total and the second line names which source answered.",
+            "The soul shard count, read from your bags (the power bar is the backup source).",
+            "The plate shows the count (x<n>); the label to its right shows the total, and the second line names which source answered.",
             "Count only: ForteXorcist never spends or gates on shards.",
-            "The original's Shard Spy half was a removed module; the raid-wide half is not built.",
+            "A raid-wide shard spy is not built.",
         },
         build = function(b)
             b.Tips({
-                "The shard count plate; hover it (unlocked) for the source label.",
+                "The plate shows how many soul shards you carry. Hover it to see whether the count came from your bags or from the power bar.",
                 "Drag the plate with Lock off; the position is saved per character.",
                 "/fx lock and /fx unlock move this plate with the Cooldown bar.",
                 "The recycle icon on a section restores that section's defaults.",
@@ -231,7 +231,7 @@ local PAGES = {
             b.Section("Frame Sizing", function(s)
                 s.NUM({ module = M, key = "ShardSize", label = "Plate width",
                     min = 60, max = 400, step = 1,
-                    tip = "Shard plate width in px (default 106 = 100 + 2*3, the original's frame width). Resizes live." })
+                    tip = "Shard plate width in px (default 106). Resizes live." })
             end, {
                 module = M, keys = { "ShardSize" },
                 tip = "Width of the shard plate.",
@@ -251,8 +251,8 @@ local PAGES = {
         view = "Soulstone",        -- C4: the page's live lock frame
         build = function(b)
             b.Tips({
-                "The plate prints x<n> and `no ss up` while no stone we cast is up; the second line then carries <bearer> and the m:ss.",
-                "The window is PREDICTED from our own cast: Forever hides auras in combat, so no raid-wide panel is built (SS-05).",
+                "The plate shows x<n>, and `no ss up` while none of your soulstones is active; the second line then shows the bearer and the time left as m:ss.",
+                "The time left is predicted from your own cast: Forever hides buffs in combat, so there is no raid-wide soulstone panel.",
                 "Drag the plate with Lock off; the position is saved per character.",
                 "The recycle icon on a section restores that section's defaults.",
             })
@@ -267,15 +267,15 @@ local PAGES = {
             b.Section("Frame Sizing", function(s)
                 s.NUM({ module = M, key = "SoulstoneWidth", label = "Plate width",
                     min = 60, max = 1024, step = 1,
-                    tip = "Plate width in px (default 106 = 100 + 2*3, the original's frame width). Resizes live." })
+                    tip = "Plate width in px (default 106). Resizes live." })
                 s.NUM({ module = M, key = "SoulstoneHeight", label = "Bar height",
                     min = 4, max = 64, step = 1,
-                    tip = "Second-line bar height in px (default 12, the original's SoulstoneHeight). Resizes live." })
+                    tip = "Height in px of the second-line bar (default 12). Resizes live." })
                 -- FWL.EXPAND_UP ("Expand up", Forte_Core.lua:243; the
                 -- original's SoulstoneExpand, Forte_Soulstone.lua:604).
                 s.CHK({ module = M, key = "SoulstoneExpand",
                     label = "Expand up",
-                    tip = "The bar run grows UPWARD from the plate instead of hanging below it (the original's Expand up). Relayouts live." })
+                    tip = "The bars grow UPWARD from the plate instead of hanging below it. Applies at once." })
             end, {
                 module = M,
                 keys = { "SoulstoneWidth", "SoulstoneHeight",
@@ -284,7 +284,7 @@ local PAGES = {
             })
             b.Section("Coloring", function(s)
                 colours(s, "SoulstoneColor", "Bar colour",
-                    "The bar fill (default the Soulstone category colour .64/.21/.93). Applied live.")
+                    "The bar fill (default purple). Applied live.")
                 -- FWL.RESURRECT ("Resurrect", Forte_Core.lua:229): the
                 -- colour of the `ready to res` readout -- the original's
                 -- ReadyColor (Forte_Soulstone.lua:609, default {1,1,0}
@@ -292,10 +292,10 @@ local PAGES = {
                 -- box above it.
                 s.CHK({ module = M, key = "SoulstoneShowReady",
                     label = "Show the ready readout",
-                    tip = "With a window that has run out and no new stone on its way, the plate prints `ready to res` in the colour below where it otherwise prints `no ss up` (the original's ShowReady gate, Forte_Soulstone.lua:608, default off). Applied live." })
+                    tip = "When your soulstone window has run out and no new stone is on its way, the plate prints `ready to res` in the colour below instead of `no ss up`. Off by default. Applied live." })
                 s.COL({ module = M, key = "SoulstoneReadyColour",
                     label = "Resurrect",
-                    tip = "The colour of the `ready to res` readout (the original's ReadyColor, default 1/1/0). Applied live." })
+                    tip = "The colour of the `ready to res` text (default yellow). Applied live." })
             end, {
                 module = M,
                 keys = { "SoulstoneColor", "BarColor", "BgColor",
@@ -310,9 +310,9 @@ local PAGES = {
         view = "Healthstone",      -- C4: the page's live lock frame
         build = function(b)
             b.Tips({
-                "The plate carries the healthstone count in OUR bags and the stone's item cooldown.",
+                "The plate shows the healthstone count in YOUR bags and the stone's cooldown.",
                 "The plate dims and prints the time left while the stone is on its cooldown.",
-                "In a group the spy half rides the addon comms: the Total bar is the warlocks-with-stones over the members reporting, the No-info bar the members without ForteXorcist, the right label x<missing>.",
+                "In a group, the spy half talks to other ForteXorcists: the Total bar counts warlocks with stones among the members who answered, the No-info bar counts members without ForteXorcist, and the right label shows x<missing>.",
                 "The recycle icon on a section restores that section's defaults.",
             })
             b.Section("Basics", function(s)
@@ -329,23 +329,23 @@ local PAGES = {
                     tip = "Talk to other ForteXorcists in the group (party/raid addon channel): report stone and shard counts, hear who is summoning. Solo it never sends; a chat-messaging lockdown skips the sends. " })
                 s.CHK({ module = M, key = "HealthstoneUnknown",
                     label = "Show players with no info",
-                    tip = "The second bar counts the members whose addon has not answered (the original's HealthstoneUnknown, default on)." })
+                    tip = "The second bar counts the members whose add-on has not answered. On by default." })
                 -- FWL.AUTO_HIDE ("Auto-hide outside party/raid", the
                 -- original's HealthstoneAuto, Forte_Healthstone.lua:289):
                 -- the plate's own show gate.
                 s.CHK({ module = M, key = "HealthstoneAuto",
                     label = "Auto-hide outside party/raid",
-                    tip = "Hide the plate outside a group (the original's Auto-hide). Applied live." })
+                    tip = "Hide the plate while you are not in a group. Applied live." })
                 -- FWL.SHOW_BARS / AUTO_MINIMIZE (HealthstoneDetails +
                 -- HealthstoneDetailsAuto, Forte_Healthstone.lua:287-288):
                 -- the bars' show gate, `Details and (not DetailsAuto or
                 -- GROUPED)` (Forte_Healthstone.lua:143).
                 s.CHK({ module = M, key = "HealthstoneDetails",
                     label = "Show bars",
-                    tip = "The two spy bars (Total, No-info). Off leaves only the plate's header line (the original's Show bars)." })
+                    tip = "The two spy bars (Total, No-info). Off leaves only the plate's header line." })
                 s.CHK({ module = M, key = "HealthstoneDetailsAuto",
                     label = "Auto-minimize outside party/raid",
-                    tip = "Hide the bars outside a group (the original's Auto-minimize)." })
+                    tip = "Hide the bars while you are not in a group." })
             end, {
                 module = M,
                 keys = { "CommsEnable", "HealthstoneUnknown",
@@ -356,17 +356,17 @@ local PAGES = {
             b.Section("Frame Sizing", function(s)
                 s.NUM({ module = M, key = "HealthstoneSize",
                     label = "Plate width", min = 60, max = 400, step = 1,
-                    tip = "Healthstone plate width in px (default 106 = 100 + 2*3, the original's frame width). Resizes live." })
+                    tip = "Healthstone plate width in px (default 106). Resizes live." })
                 -- FWL.BAR_SPACING (the original's HealthstoneSpace,
                 -- Forte_Healthstone.lua:300): the gap of the bar run.
                 s.NUM({ module = M, key = "HealthstoneSpace",
                     label = "Bar spacing", min = 0, max = 20, step = 1,
-                    tip = "Gap between the spy bars in px (the original's Bar spacing, default 1). Relayouts live." })
+                    tip = "Gap between the spy bars in px (default 1). Applies at once." })
                 -- FWL.EXPAND_UP (the original's HealthstoneExpand,
                 -- Forte_Healthstone.lua:292).
                 s.CHK({ module = M, key = "HealthstoneExpand",
                     label = "Expand up",
-                    tip = "The bar run grows UPWARD from the plate instead of hanging below it (the original's Expand up). Relayouts live." })
+                    tip = "The bars grow UPWARD from the plate instead of hanging below it. Applies at once." })
                 -- FWL.HEALTHSTONE_DRAW_INTERVAL ("Healthstone draw
                 -- interval", Forte_Core.lua:283; the original's
                 -- HealthstoneInterval with SetRange(0.5,5),
@@ -374,7 +374,7 @@ local PAGES = {
                 s.NUM({ module = M, key = "HealthstoneInterval",
                     label = "Healthstone draw interval",
                     min = 0.5, max = 5, step = 0.1,
-                    tip = "Seconds between the spy's roster resamples (the original's Healthstone draw interval, default 2, range 0.5-5). The plate draws when the data arrives; this paces the asking. " })
+                    tip = "Seconds between the spy's refreshes of the group list (default 2, range 0.5-5). The plate draws when the data arrives; this only paces the asking. " })
             end, {
                 module = M,
                 keys = { "HealthstoneSize", "HealthstoneSpace",
@@ -391,16 +391,16 @@ local PAGES = {
                 -- reads the "many" colour, an empty one the "little".
                 s.COL({ module = M, key = "HealthstoneMinColor",
                     label = "Little Healthstones",
-                    tip = "Low end of the Total bar's colour ramp (the original's default .93/1/0). Applied live." })
+                    tip = "Low end of the Total bar's colour ramp. Applied live." })
                 s.COL({ module = M, key = "HealthstoneMaxColor",
                     label = "Many Healthstones",
-                    tip = "High end of the Total bar's colour ramp (the original's default .53/1/0). Applied live." })
+                    tip = "High end of the Total bar's colour ramp. Applied live." })
                 s.COL({ module = M, key = "HealthstoneUnknownMinColor",
                     label = "Little unknown",
-                    tip = "Low end of the No-info bar's colour ramp (the original's default .53/1/0). Applied live." })
+                    tip = "Low end of the No-info bar's colour ramp. Applied live." })
                 s.COL({ module = M, key = "HealthstoneUnknownMaxColor",
                     label = "Many unknown",
-                    tip = "High end of the No-info bar's colour ramp (the original's default 1/0/0). Applied live." })
+                    tip = "High end of the No-info bar's colour ramp. Applied live." })
             end, {
                 module = M,
                 keys = { "HealthstoneColor", "BarColor", "BgColor",
@@ -418,8 +418,8 @@ local PAGES = {
         build = function(b)
             b.Tips({
                 "The bar is the Ritual of Summoning channel: it fills as the channel runs, with the seconds left.",
-                "The channel is PREDICTED from our own cast events and self-expires at the data's cast time.",
-                "The roster/distance list of the original sampled the world map: not feasible on Forever (SU-02), so it is not built.",
+                "The bar is predicted from your own cast and ends at the spell's cast time.",
+                "A roster and distance list is not available on Forever, so none is shown.",
                 "The recycle icon on a section restores that section's defaults.",
             })
             b.Section("Basics", function(s)
@@ -433,21 +433,21 @@ local PAGES = {
             b.Section("Frame Sizing", function(s)
                 s.NUM({ module = M, key = "SummonWidth", label = "Plate width",
                     min = 60, max = 1024, step = 1,
-                    tip = "Plate width in px (default 106 = 100 + 2*3, the original's frame width). Resizes live." })
+                    tip = "Plate width in px (default 106). Resizes live." })
                 s.NUM({ module = M, key = "SummonHeight", label = "Bar height",
                     min = 4, max = 64, step = 1,
-                    tip = "Second-line bar height in px (default 12, the original's SummonHeight). Resizes live." })
+                    tip = "Height in px of the second-line bar (default 12). Resizes live." })
                 -- FWL.SHOW_BARS (the original's SummonDetails,
                 -- Forte_Summon.lua:562): the ritual rows -- the plate's
                 -- header line (the count, the clock) stays either way.
                 s.CHK({ module = M, key = "SummonDetails",
                     label = "Show bars",
-                    tip = "The ritual rows: my channel's bar and one row per ritual of the raid. Off leaves the plate's count and clock (the original's Show bars)." })
+                    tip = "The ritual rows: my channel's bar and one row per ritual of the raid. Off leaves the plate's count and clock." })
                 -- FWL.EXPAND_UP (the original's SummonExpand,
                 -- Forte_Summon.lua:564).
                 s.CHK({ module = M, key = "SummonExpand",
                     label = "Expand up",
-                    tip = "The bar run grows UPWARD from the plate instead of hanging below it (the original's Expand up). Relayouts live." })
+                    tip = "The bars grow UPWARD from the plate instead of hanging below it. Applies at once." })
             end, {
                 module = M,
                 keys = { "SummonWidth", "SummonHeight", "SummonDetails",
@@ -456,7 +456,7 @@ local PAGES = {
             })
             b.Section("Coloring", function(s)
                 colours(s, "SummonColor", "Bar colour",
-                    "The channel fill (default the original's SummoningColor .64/.21/.93). Applied live.")
+                    "The channel fill (default purple). Applied live.")
             end, {
                 module = M,
                 keys = { "SummonColor", "BarColor", "BgColor" },

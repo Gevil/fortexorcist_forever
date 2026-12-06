@@ -451,11 +451,14 @@ function()
     assertEquals(4, math.ceil(#O.INDEX / O.C.INDEX_COLS))   -- 4x4, full
     local cellGap = O.C.INDEX_GAP
     local cellW = (O.indexFrame:GetWidth() - (4 + 1) * cellGap) / 4
-    local _, _, _, x1, y1 = O.indexButtons[1]:GetPoint()
-    local _, _, _, x2, y2 = O.indexButtons[2]:GetPoint()
+    -- Reflowed grid: the tiles that apply to the player's class, in slots.
+    local vis = O.visibleTiles
+    assertTrue(#vis >= 5, "at least the five class-free tiles of row 1-2")
+    local _, _, _, x1, y1 = vis[1]:GetPoint()
+    local _, _, _, x2, y2 = vis[2]:GetPoint()
     assertEquals(y1, y2)                                  -- same row
     near(x2 - x1, cellW + cellGap)                       -- adjacent column
-    local _, _, _, x5, y5 = O.indexButtons[5]:GetPoint()
+    local _, _, _, x5, y5 = vis[5]:GetPoint()
     assertEquals(x1, x5)                                  -- next row, col 1
     assertTrue(y5 < y1)   -- WoW anchors: y offset DOWN is negative, so
                           -- the next grid row steps to a smaller offset
@@ -559,9 +562,13 @@ function()
     assertEquals(7, #page.sections)   -- Tips/Basics/Sizing/Coloring
                                       -- + Shot Cycle/Range Light/
                                       -- Combat Alpha (swing v2)
-    local _, _, _, xcell = btn:GetPoint()
-    local _, _, _, xcell5 = O.indexButtons[13]:GetPoint()
-    assertTrue(xcell > xcell5, "the Hunter cell sits right of Talent Spy")
+    -- The cell shows for a Hunter (the tiles reflow for the class).
+    local savedClass = FX._playerClass
+    FX._playerClass = "HUNTER"
+    O:RefreshIndexCells()
+    assertEquals(true, btn:IsShown(), "the Hunter cell shows for a Hunter")
+    FX._playerClass = savedClass
+    O:RefreshIndexCells()
     O:Close()
 end)
 
@@ -645,9 +652,10 @@ test("Cooldown page: Lock wiring, colours render, section recycles", function()
     S:Set("Cooldown", "Lock", true)
     assertEquals(true, d.cfg.locked)
     local page = O.pagesBuilt["Cooldown"]
-    assertEquals(5, #page.sections)           -- Tips, Basics, Specifics,
+    assertEquals(8, #page.sections)           -- Tips, Basics, Size and look,
+                                             -- Ready effects, Scale, Filters,
                                              -- Coloring, Frame Appearance
-    local coloring = page.sections[4]
+    local coloring = page.sections[7]
     -- The Specifics section carries the design-law defaults.
     assertEquals(250, S:Get("Cooldown", "Width"))
     assertEquals(2.99, S:Get("Cooldown", "IgnoreShort"))
@@ -674,12 +682,21 @@ test("Cooldown page: the wave-4 rows ride Specifics with the source's labels",
 function()
     O:Open("Cooldown")
     local page = O.pagesBuilt["Cooldown"]
-    local byKey, inSpecifics = {}, {}
+    local byKey, inSection = {}, {}
+    -- Sections: 1 Tips, 2 Basics, 3 Size and look, 4 Ready effects,
+    -- 5 Scale, 6 Filters
+    local sectionOf = {
+        BarAlpha = 3, BarAlphaMax = 3, IconTime = 3, IconTextColorOn = 3,
+        IconTextColor = 3, Splash = 4, SplashFactor = 4,
+        MinRangeOn = 6, MinRange = 6, MaxRangeOn = 6, MaxRange = 6,
+        MinRemainingOn = 6, MinRemaining = 6, MaxRemainingOn = 6,
+        MaxRemaining = 6,
+    }
     for si, sec in ipairs(page.sections) do
         for _, wd in ipairs(sec.widgets) do
             if wd.spec.key then
                 byKey[wd.spec.key] = wd
-                if si == 3 then inSpecifics[wd.spec.key] = true end
+                if si == sectionOf[wd.spec.key] then inSection[wd.spec.key] = true end
             end
         end
     end
@@ -691,8 +708,8 @@ function()
         { "IconTime",        "Show Icon text",               true },
         { "IconTextColorOn", "Use custom icon text color",   false },
         { "IconTextColor",   "Icon text color",              nil },
-        { "Splash",          "Splash ready cooldowns",       true },
-        { "SplashFactor",    "Splash icon active scale",     4 },
+        { "Splash",          "Pulse icon when ready",        true },
+        { "SplashFactor",    "Pulse size (x icon)",          4 },
         { "MinRangeOn",      "Enable minimum duration filter",   false },
         { "MinRange",        "Minimum duration",             0 },
         { "MaxRangeOn",      "Enable maximum duration filter",   false },
@@ -706,7 +723,7 @@ function()
         local key, label, def = row[1], row[2], row[3]
         local w = byKey[key]
         assertNotNil(w, key .. " has no row on the page")
-        assertTrue(inSpecifics[key], key .. " rides the Specifics section")
+        assertTrue(inSection[key], key .. " rides the expected section")
         assertEquals(label, w.label:GetText())
         if def ~= nil then
             assertEquals(def, S:GetDefault("Cooldown", key))
@@ -716,11 +733,13 @@ function()
     assertEquals(1, col[1]); assertEquals(1, col[2]); assertEquals(1, col[3])
     assertEquals(1, col[4])
     -- The section recycle covers the new keys (the keys list is the set).
-    local rec = page.sections[3].bar.recycle
     S:Set("Cooldown", "SplashFactor", 11)
     S:Set("Cooldown", "MinRemaining", 77)
     S:Set("Cooldown", "IconTime", false)
-    rec:GetScript("OnClick")(rec)
+    for _, si in ipairs({ 3, 4, 6 }) do
+        local rec = page.sections[si].bar.recycle
+        rec:GetScript("OnClick")(rec)
+    end
     assertEquals(4, S:Get("Cooldown", "SplashFactor"))
     assertEquals(0, S:Get("Cooldown", "MinRemaining"))
     assertEquals(true, S:Get("Cooldown", "IconTime"))
@@ -744,12 +763,12 @@ function()
     end
     local cd = labelsOf("Cooldown")
     assertEquals("Hide when out of combat", cd.HideCombat)   -- FWL.TIMER_HIDE
-    assertEquals("Time scale max (sec)", cd.MaxTime)         -- CD_SPECIFIC6
-    assertEquals("Use power of", cd.PowerScale)              -- USE_POWER_OF
+    assertEquals("Max time on bar (sec)", cd.MaxTime)
+    assertEquals("Scale curve (1 = even)", cd.PowerScale)
     assertEquals("Show icon Glow", cd.Spark)                 -- SHOW_GLOW
     local sp = labelsOf("Splash")
-    assertEquals("Enable Secondary Splash icon", sp.Enable)  -- CD_SPLASH3
-    assertEquals("Splash icon active scale", sp.SecondSplashMax)
+    assertEquals("Big splash icon (movable)", sp.Enable)
+    assertEquals("Big splash peak size", sp.SecondSplashMax)
     assertEquals("Show icon Glow", sp.SplashGlow)
     local ge = labelsOf("General")
     assertEquals("Show module frame Tooltips", ge.ShowTooltips)  -- FWL.TIPS
@@ -973,7 +992,7 @@ test("T9 live wiring: the ColorSpell row retints the live segments", function()
     local d = FX.Cooldown.Display
     local page = O.pagesBuilt["Cooldown"]
     local colW
-    for _, wd in ipairs(page.sections[4].widgets) do
+    for _, wd in ipairs(page.sections[7].widgets) do
         if wd.spec.key == "ColorSpell" then colW = wd end
     end
     assertNotNil(colW)
@@ -1072,11 +1091,16 @@ function()
             assertTrue(obj:GetRight() <= r:GetRight() + 0.5)
             assertTrue(obj:GetTop() <= r:GetTop() + 0.5)
             assertTrue(obj:GetBottom() >= r:GetBottom() - 0.5)
-            -- the label TEXT must not run over the control
             local lt = lab.GetUnboundedStringWidth
                 and lab:GetUnboundedStringWidth() or lab:GetWidth()
-            assertTrue(lab:GetLeft() + lt <= obj:GetLeft() + 0.5,
-                "label over control: " .. tostring(wd.spec.label))
+            if wd.boxFill then
+                -- checkbox first: the label sits RIGHT of the box
+                assertTrue(lab:GetLeft() >= obj:GetRight() - 0.5,
+                    "label left of its box: " .. tostring(wd.spec.label))
+            else
+                assertTrue(lab:GetLeft() + lt <= obj:GetLeft() + 0.5,
+                    "label over control: " .. tostring(wd.spec.label))
+            end
             local rb = wd.resetBtn
             assertNotNil(rb)
             assertTrue(rb:IsShown())
@@ -1168,14 +1192,14 @@ test("Scroll area ends above the module index; grid cells inside it", function()
     assertTrue(vp:GetBottom() >= idx:GetTop() - 0.5, "content over grid")
     assertTrue(idx:GetTop() <= w:GetTop() + 0.5)
     assertTrue(idx:GetBottom() >= w:GetBottom() - 0.5)
-    for _, btn in ipairs(O.indexButtons) do
+    for _, btn in ipairs(O.visibleTiles) do
         assertTrue(btn:GetTop() <= idx:GetTop() + 0.5)
         assertTrue(btn:GetBottom() >= idx:GetBottom() - 0.5)
         assertTrue(btn:GetLeft() >= idx:GetLeft() - 0.5)
         assertTrue(btn:GetRight() <= idx:GetRight() + 0.5)
     end
-    local _, _, _, _, y1 = O.indexButtons[1]:GetPoint()
-    local _, _, _, _, y5 = O.indexButtons[5]:GetPoint()
+    local _, _, _, _, y1 = O.visibleTiles[1]:GetPoint()
+    local _, _, _, _, y5 = O.visibleTiles[5]:GetPoint()
     assertTrue(y5 < y1, "grid rows step down (negative WoW offsets)")
     assertEquals(0, O._scroll)
     O:Close()
@@ -1215,7 +1239,10 @@ test("polish 1: every row label is LEFT-justified at row left + 8", function()
             local lab, r = wd.label, wd.row
             n = n + 1
             assertEquals("LEFT", lab:GetJustifyH())
-            near(r:GetLeft() + WC.LABEL_INSET, lab:GetLeft())
+            -- a checkbox row's label follows its box (checkbox first)
+            local inset = wd.boxFill
+                and (WC.CHK_X + WC.CHK_SZ + WC.CHK_GAP) or WC.LABEL_INSET
+            near(r:GetLeft() + inset, lab:GetLeft())
             assertTrue(lab:GetHeight() > 0)
             -- the label owns a bounded column: its column never crosses
             -- the recycle zone, so the clipped text can never overprint
@@ -1234,7 +1261,9 @@ test("polish 1: every row label is LEFT-justified at row left + 8", function()
     -- the first row's label (report value: justify, left)
     local first = page.sections[2].widgets[1]
     assertEquals("LEFT", first.label:GetJustifyH())
-    near(first.row:GetLeft() + 8, first.label:GetLeft())
+    local firstInset = first.boxFill
+        and (WC.CHK_X + WC.CHK_SZ + WC.CHK_GAP) or 8
+    near(first.row:GetLeft() + firstInset, first.label:GetLeft())
     print(string.format("[polish1] first label justify=%s left=%.1f rowLeft=%.1f",
         first.label:GetJustifyH(), first.label:GetLeft(),
         first.row:GetLeft()))
@@ -1274,14 +1303,14 @@ function()
     O:Open("Cooldown")
     local page = O.pagesBuilt["Cooldown"]
     local str
-    for _, wd in ipairs(page.sections[3].widgets) do
+    for _, wd in ipairs(page.sections[5].widgets) do
         if wd.spec.key == "TimeTags" then str = wd end
     end
     assertNotNil(str)
     -- the string box spans the full row: content width minus the
     -- section's 12px inner insets (defect 3 law: STR rows get the whole
     -- row, not a half-column cell)
-    near(page.sections[3].content:GetWidth() - 2 * WC.TIPS_INSET,
+    near(page.sections[5].content:GetWidth() - 2 * WC.TIPS_INSET,
         str.row:GetWidth())
     -- label column ~38% of the row
     nearT(str.row:GetWidth() * WC.LABEL_COL_RATIO, str.labelWidth, 1)
@@ -1316,12 +1345,13 @@ function()
             end
         end
     end
-    -- Coloring rows: the r g b a value region starts right of the label
+    -- Coloring rows: the swatch only (no r g b a text), right of the label
     O:Open("Cooldown")
-    for _, wd in ipairs(O.pagesBuilt["Cooldown"].sections[4].widgets) do
-        assertTrue(wd.valueText:GetLeft()
+    for _, wd in ipairs(O.pagesBuilt["Cooldown"].sections[7].widgets) do
+        assertNil(wd.valueText, "COL rows show the swatch only")
+        assertTrue(wd.swatchBtn:GetLeft()
             >= wd.label:GetLeft() + wd.labelWidth + 4 - 0.5,
-            "COL value overprints the label")
+            "COL swatch overprints the label")
     end
     O:Close()
 end)
@@ -1627,7 +1657,7 @@ function()
             if wd.spec.key == key then return wd end
         end
     end
-    local basics, specifics = page.sections[2], page.sections[3]
+    local basics, specifics = page.sections[2], page.sections[4]
     local vertical = widget(basics, "Vertical")
     local flip = widget(basics, "Flip")
     local hideZero = widget(basics, "HideZero")
@@ -1718,6 +1748,7 @@ test("Cooldown page: the Basics / Specifics section recycles restore the new row
     assertTrue(D.anchor:IsShown())
     -- Specifics recycles Warn back to its shipped on-state, and leaves the
     -- neighbouring geometry keys of its own section alone.
+    specifics = page.sections[4]
     specifics.bar.recycle:GetScript("OnClick")(specifics.bar.recycle)
     assertEquals(true, S:Get("Cooldown", "Warn"))
     assertEquals(true, skin.Warn)
@@ -1751,15 +1782,15 @@ function()
             if wd.spec.key == key then return wd end
         end
     end
-    local procs = widget(page.sections[3], "Procs")
+    local procs = widget(page.sections[6], "Procs")
     assertNotNil(procs, "SPECIFICS carries the Item proc timers row")
     local label = procs.spec.label or ""
     assertTrue(label:find("Item proc timers") ~= nil, "the row names the feature")
     assertTrue(label:find("%(experimental%)") ~= nil, "and says experimental")
     local tip = (procs.spec.tip or ""):lower()
     assertTrue(tip:find("experimental") ~= nil, "the tip says experimental")
-    assertTrue(tip:find("launch%-day probe") ~= nil,
-        "the tip names in-combat proc detection a launch-day probe")
+    assertTrue(tip:find("in combat", 1, true) ~= nil,
+        "the tip warns that procs in combat can be missed")
 
     -- The shipped default, and the box reading it.
     assertEquals(false, S:GetDefault("Cooldown", "Procs"))

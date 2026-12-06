@@ -39,7 +39,8 @@ O.C = {
     TAB_GOLD = { 1, 0.82, 0, 1 },
 
     INDEX_COLS = 4,
-    INDEX_CELL_H = 44, INDEX_GAP = 6,
+    -- The page-tile strip: short tiles (caption beside the colour chip).
+    INDEX_CELL_H = 22, INDEX_GAP = 4,
     INDEX_LABEL_FS = 10,
 
     HEAD_SCALE_RANGE = { 0.2, 5.0 },   -- OP-06 clamps
@@ -124,7 +125,7 @@ function O:RememberCollapse(pageId, title, collapsed)
 end
 
 --- The state one section of a FRESH page build starts in.
-function O:StartCollapsed(pageId, title, isFirst)
+function O:StartCollapsed(pageId, title, isFirst, isTips)
     if advancedFlag("LoadExpandSubcats", true) then
         local per = expandMemory()[pageId]
         -- m1 (CodeReview6): shape-before-read -- a scalar at the page's
@@ -134,34 +135,38 @@ function O:StartCollapsed(pageId, title, isFirst)
         local v = per and per[title]
         if v ~= nil then return v and true or false end
     end
+    -- 'Some Tips' is help text, not settings: it always starts folded
+    -- ('Expand all' does not open it); a saved state (above) still wins.
+    if isTips then return true end
     if advancedFlag("ExpandSubcats", true) then return false end
+    -- Expand all off: every section but the first real one (and 'Basics')
+    -- starts folded.
     return not (isFirst or title == "Basics")
 end
 
---- The full original module index, in the original's order. Only pages a
---- Pages/*.lua file registered are live; the rest render dimmed with the
---- 'not built yet' tooltip.
+--- The full module index, in display order. A tile with a `class` belongs
+--- to that class's tools and only shows for that class (VisibleIndex).
+--- Only pages a Pages/*.lua file registered are live; the other visible
+--- tiles render dimmed.
 O.INDEX = O.INDEX or {
     { id = "General",      label = "General Options",    colour = C.SLATE },
     { id = "SpellTimer",   label = "Spell Timer",        colour = C.BROWN },
     { id = "Cooldown",     label = "Cooldown Timer",     colour = C.GREEN },
     { id = "Splash",       label = "Secondary Splash",   colour = C.GREEN },
-    { id = "Soulstone",    label = "Soulstone Tracker",  colour = C.PURPLE },
-    { id = "ShardSpy",     label = "Shard Spy",          colour = C.PURPLE },
-    { id = "Healthstone",  label = "Healthstone Spy",    colour = C.GREEN },
-    { id = "Summon",       label = "Summon Assistant",   colour = C.PURPLE },
-    { id = "ShardManager", label = "Shard Manager",      colour = C.PURPLE },
+    { id = "Soulstone",    label = "Soulstone Tracker",  colour = C.PURPLE, class = "WARLOCK" },
+    { id = "ShardSpy",     label = "Shard Spy",          colour = C.PURPLE, class = "WARLOCK" },
+    { id = "Healthstone",  label = "Healthstone Spy",    colour = C.GREEN,  class = "WARLOCK" },
+    { id = "Summon",       label = "Summon Assistant",   colour = C.PURPLE, class = "WARLOCK" },
+    { id = "ShardManager", label = "Shard Manager",      colour = C.PURPLE, class = "WARLOCK" },
     { id = "RaidMsg",      label = "Party/Raid Messages", colour = C.BLUE },
     { id = "SelfMsg",      label = "Self Messages",      colour = C.BLUE },
     { id = "Sound",        label = "Sound",              colour = C.BLUE },
-    { id = "TalentSpy",   label = "Talent Spy",         colour = C.RED },
-    -- The class tools ride the grid too: Forte_Hunter registers the id
-    -- "Hunter" page (Pages/Hunter.lua) with this same BROWN header tint, so
-    -- this cell lights when the Hunter tools are installed. 16 entries fill
-    -- the 4x4 grid.
-    { id = "Hunter",      label = "Hunter Tools",       colour = C.BROWN },
-    { id = "Advanced",    label = "Advanced Options",   colour = C.SLATE },
-    { id = "About",       label = "About",              colour = C.GREY },
+    { id = "TalentSpy",    label = "Talent Spy",         colour = C.RED,    class = "WARLOCK" },
+    -- Forte_Hunter registers the id "Hunter" page (Pages/Hunter.lua) with
+    -- this same BROWN header tint.
+    { id = "Hunter",       label = "Hunter Tools",       colour = C.BROWN,  class = "HUNTER" },
+    { id = "Advanced",     label = "Advanced Options",   colour = C.SLATE },
+    { id = "About",        label = "About",              colour = C.GREY },
 }
 
 --- Pages/*.lua entry point (load-time data only). def =
@@ -186,8 +191,38 @@ end
 -- (SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -h) moves the child h px DOWN;
 -- SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, m) insets m px from the
 -- bottom edge). Every TOPLEFT stack below therefore uses NEGATIVE y.
-local function indexHeight()
-    local rows = math.ceil(#O.INDEX / C.INDEX_COLS)
+
+--- The player's class token: the login capture, else a live read.
+function O:PlayerClass()
+    if type(FX._playerClass) == "string" then return FX._playerClass end
+    if type(UnitClass) == "function" then
+        local ok, _, classFile = pcall(UnitClass, "player")
+        if ok and type(classFile) == "string" then return classFile end
+    end
+    return nil
+end
+
+--- The indices (into O.INDEX) of the tiles that apply to this player, in
+--- order. A class tile shows for its class; while the class is unknown it
+--- shows only when its page is registered.
+function O:VisibleIndex()
+    local cls = self:PlayerClass()
+    local out = {}
+    for i, entry in ipairs(O.INDEX) do
+        local shown = true
+        if entry.class then
+            if cls then shown = (cls == entry.class)
+            else shown = self.pages[entry.id] ~= nil end
+        end
+        if shown then out[#out + 1] = i end
+    end
+    return out
+end
+
+--- Height of the tile strip for `n` tiles (default: the visible ones).
+local function indexHeight(n)
+    n = n or #O:VisibleIndex()
+    local rows = math.ceil(n / C.INDEX_COLS)
     return rows * C.INDEX_CELL_H + (rows + 1) * C.INDEX_GAP
 end
 O.indexHeight = indexHeight
@@ -200,7 +235,7 @@ C.INDEX_CLEAR = 6      -- gap kept between scroll content and the grid
 function O:getContentBox()
     local top = C.TITLE_H + C.TABS_H + C.HEAD_H + 2
     -- bottom inset = grid's bottom inset + grid height + clearance gap:
-    -- the scroll area ENDS ABOVE the module index (defect 7).
+    -- the scroll area ENDS ABOVE the tile strip, whatever its height.
     local bottom = C.INSET_BOTTOM + indexHeight() + C.INDEX_CLEAR
     return C.PAD, top, C.WIN_W - 2 * C.PAD,
         C.WIN_H - top - bottom
@@ -443,13 +478,54 @@ function O:RefreshIndexCells()
                 btn.label:SetTextColor(0.6, 0.52, 0.2, 1)
             end
             W.attachTip(btn, built and ("Open the " .. entry.label .. " page")
-                or "not built yet", entry.label)
+                or "Not available yet", entry.label)
+        end
+    end
+    self:LayoutIndex()
+end
+
+--- Place the tiles that apply, reflowed with no holes (the others are
+--- hidden), size the strip to them and give the freed height to the
+--- content viewport (its bottom edge is the strip's top edge minus the
+--- clearance).
+function O:LayoutIndex()
+    local idx = self.indexFrame
+    if not idx or not self.indexButtons then return end
+    local vis = self:VisibleIndex()
+    idx:SetHeight(indexHeight(#vis))
+    local cellW = (idx:GetWidth() - (C.INDEX_COLS + 1) * C.INDEX_GAP) / C.INDEX_COLS
+    self.visibleTiles = {}
+    local shown = {}
+    for slotN, i in ipairs(vis) do
+        local btn = self.indexButtons[i]
+        local col = (slotN - 1) % C.INDEX_COLS
+        local row = math.floor((slotN - 1) / C.INDEX_COLS)
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT", idx, "TOPLEFT",
+            C.INDEX_GAP + col * (cellW + C.INDEX_GAP),
+            -(C.INDEX_GAP + row * (C.INDEX_CELL_H + C.INDEX_GAP)))
+        btn:Show()
+        shown[i] = true
+        self.visibleTiles[#self.visibleTiles + 1] = btn
+    end
+    for i, btn in ipairs(self.indexButtons) do
+        if not shown[i] then btn:Hide() end
+    end
+    -- The freed height goes to the page area.
+    if self.viewport then
+        local _, _, vpW, vpH = self:getContentBox()
+        if self.viewport:GetHeight() ~= vpH then
+            self.viewport:SetSize(vpW, vpH)
+            if self.scrollTrack then self.scrollTrack:SetHeight(vpH) end
+            local page = self.pagesBuilt and self.pagesBuilt[self.pageId]
+            if page then self:LayoutPage(page) end
         end
     end
 end
 
---- 4 columns x N rows of full-width colour-coded buttons (icon chip + gold
---- label on a module-tinted Aluminium bar). Enabled state per
+--- The tile strip: 4 columns of short colour-coded buttons (colour chip +
+--- gold caption on a module-tinted Aluminium bar), one button per O.INDEX
+--- entry; LayoutIndex shows the ones that apply. Enabled state per
 --- RefreshIndexCells (built = the page is registered).
 function O:BuildIndex(f)
     local idx = CreateFrame("Frame", nil, f)
@@ -461,13 +537,8 @@ function O:BuildIndex(f)
     local cellW = (idx:GetWidth() - (C.INDEX_COLS + 1) * C.INDEX_GAP) / C.INDEX_COLS
     local TEX = "Interface\\AddOns\\Forte_Core\\Textures\\"
     for i, entry in ipairs(O.INDEX) do
-        local col = (i - 1) % C.INDEX_COLS
-        local row = math.floor((i - 1) / C.INDEX_COLS)
         local btn = CreateFrame("Button", nil, idx)
         btn:SetSize(cellW, C.INDEX_CELL_H)
-        btn:SetPoint("TOPLEFT", idx, "TOPLEFT",
-            C.INDEX_GAP + col * (cellW + C.INDEX_GAP),
-            -(C.INDEX_GAP + row * (C.INDEX_CELL_H + C.INDEX_GAP)))
         local art = btn:CreateTexture(nil, "BACKGROUND")
         art:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
         art:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
@@ -477,11 +548,11 @@ function O:BuildIndex(f)
         local chip = btn:CreateTexture(nil, "ARTWORK")
         chip:SetTexture(TEX .. "Aluminium")
         chip:SetSize(12, 12)
-        chip:SetPoint("TOPLEFT", btn, "TOPLEFT", 6, -6)
+        chip:SetPoint("LEFT", btn, "LEFT", 6, 0)
         chip:SetVertexColor(c[1], c[2], c[3], 1)
         local label = W.fontString(btn, "GameFontHighlightSmall", entry.label, WC.GOLD)
         label:SetJustifyH("CENTER")
-        label:SetPoint("BOTTOM", btn, "BOTTOM", 0, 4)
+        label:SetPoint("CENTER", btn, "CENTER", 6, 0)
         btn.pageId = entry.id
         btn.art, btn.chip, btn.label = art, chip, label
         self.indexButtons[i] = btn
@@ -558,7 +629,9 @@ function O:RefreshProfileTabs()
             break
         end
         local isActive = name == active
-        local tab = self:MakeTab(row, name, isActive, function()
+        -- The account-wide profile's key is its name; the tab says what it is.
+        local shown = (P and P.DisplayName) and P.DisplayName(name) or name
+        local tab = self:MakeTab(row, shown, isActive, function()
             if P and not isActive then
                 P.Select(name)
                 self:OnProfileChanged()
@@ -621,22 +694,26 @@ local function newBuilder(o, page)
     b.place = place
 
     --- The page-opening "Some Tips" section: 3-4 help lines (s.TEXT law).
+    --- It starts folded (StartCollapsed) and is not counted as the page's
+    --- first section.
     function b.Tips(lines)
         return b.Section("Some Tips", function(s)
             for _, line in ipairs(lines) do s.TEXT(line) end
-        end)
+        end, { tips = true })
     end
 
     --- Section(title, fillFn, opts). fillFn adds rows through s.CHK/...
     function b.Section(title, fillFn, opts)
         opts = opts or {}
         b.sectionIndex = (b.sectionIndex or 0) + 1
+        local isTips = opts.tips or title == "Some Tips"
+        if not isTips then b.realIndex = (b.realIndex or 0) + 1 end
         -- The Advanced page's ExpandSubcats / LoadExpandSubcats pair: a
         -- section with no state of this build yet starts where those two
         -- say (the law is in O:StartCollapsed).
         if page.collapsed[title] == nil then
             page.collapsed[title] = o:StartCollapsed(page.id, title,
-                b.sectionIndex == 1)
+                (not isTips) and b.realIndex == 1, isTips and true or false)
         end
         local pad, y0, w = 0, b.y, b.width
         local secFrame = CreateFrame("Frame", nil, page.frame)
@@ -736,9 +813,11 @@ local function newBuilder(o, page)
         --- section's inner inset.
         function s.TEXT(text)
             local y = cursorBottom()
-            colY[1], colY[2] = y + rowStep, y + rowStep
             local lineW = content:GetWidth() - 2 * INSET
             local line = W.TIPS_LINE(content, text, lineW)
+            -- A wrapped tip advances the cursor by its own height.
+            local step = math.max(rowStep, line:GetHeight() + b.rowGap)
+            colY[1], colY[2] = y + step, y + step
             line:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, -y)
             sec.lines[#sec.lines + 1] = line
             return line
@@ -756,9 +835,9 @@ local function newBuilder(o, page)
         return sec
     end
 
-    function b.TipRow(line)
-        local w = b.width
-        place(W.TIPS_LINE(page.frame, line, w), WC.ROW_H)
+    function b.TipRow(text)
+        local line = W.TIPS_LINE(page.frame, text, b.width)
+        place(line, line:GetHeight())
     end
 
     return b

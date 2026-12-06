@@ -82,6 +82,41 @@ SlashCmdList["FORTEXORCIST"] = function(msg)
     FX.OnSlash((msg or ""):lower():match("^%s*(.-)%s*$"))
 end
 
+--- `/fx help`: one line per command that exists right now.
+function FX.PrintHelp()
+    local subs = FX.slashSubs
+    local cd = FX.Cooldown and FX.Cooldown.Display
+    FX.Print("ForteXorcist " .. FX.CONST.VERSION .. " - commands:")
+    if subs.options then
+        FX.Print("/fx options - open the settings window")
+    end
+    if cd and cd.Slash then
+        FX.Print("/fx lock | unlock - lock or unlock the bars so you can move them")
+    end
+    FX.Print("/fx status - what the add-on is doing (paste it when you report a problem)")
+    if subs.timer then
+        FX.Print("/fx timer - Spell Timer commands (hide spells, clear, test)")
+    end
+    if subs.errors then
+        FX.Print("/fx errors - Lua errors the add-on caught")
+    end
+    if subs.test then
+        FX.Print("/fx test - fill the bars with demo data (out of combat)")
+    end
+    if subs.reset then
+        FX.Print("/fx reset - put the bar back in its default spot (/fx reset all resets settings, asks first)")
+    end
+    if subs.messages then
+        FX.Print("/fx messages - message counters (paste them when you report a problem)")
+    end
+    local dev = {}
+    if subs.log then dev[#dev + 1] = "/fx log" end
+    if subs.probe then dev[#dev + 1] = "/fx probe" end
+    if #dev > 0 then
+        FX.Print("Developer tools: " .. table.concat(dev, ", "))
+    end
+end
+
 function FX.OnSlash(msg)
     -- Let the cooldown module claim its subcommands (/fx lock|unlock|reset). It returns
     -- true only for commands it owns; nil for everything else. Checked before our own
@@ -121,7 +156,12 @@ function FX.OnSlash(msg)
         end
         return
     end
-    FX.Print(FX.CONST.VERSION .. " -- /fx status")
+    if msg == "" or msg == "help" or msg == "?" then
+        FX.PrintHelp()
+        return
+    end
+    FX.Print(string.format("Unknown command '%s'. Type /fx help for the list.",
+        msg:match("^(%S+)"):sub(1, 24)))
 end
 
 --- Re-read the player's class token and, when it changed, update

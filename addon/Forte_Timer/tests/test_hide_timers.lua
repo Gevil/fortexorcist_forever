@@ -951,9 +951,9 @@ test("the page lists the controls with their tips, beside each other", function(
     local expect = {
         ExcludeSpells = "Excluded spells",
         HideLongerThanOn = "Hide timers longer than",
-        HideLongerThan = "Longer than (seconds)",
-        HideLonger = "Hide until the last 30 s",
-        HideTime = "Held back timers visible for (s)",
+        HideLongerThan = "Length limit (s)",
+        HideLonger = "Hide until nearly expired",
+        HideTime = "Held-back timers show for (s)",
     }
     for key, label in pairs(expect) do
         local wd = found[key]
@@ -976,7 +976,7 @@ test("the page lists the controls with their tips, beside each other", function(
     assertEquals(indexOf.HideLonger + 1, indexOf.HideTime)
     -- the two kinds of hiding are told apart in the tips
     assertTrue(TIPS.HideLongerThanOn:find("TOTAL", 1, true))
-    assertTrue(TIPS.HideLongerThanOn:find("Hide until the last 30 s", 1, true))
+    assertTrue(TIPS.HideLongerThanOn:find("Hide until nearly expired", 1, true))
     assertTrue(TIPS.HideLonger:find("LEFT", 1, true))
     assertTrue(TIPS.HideLonger:find("Hide timers longer than", 1, true))
     assertTrue(TIPS.HideLonger:find("30 s", 1, true), "the fixed threshold is stated")

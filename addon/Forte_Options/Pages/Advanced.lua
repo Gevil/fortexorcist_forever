@@ -41,9 +41,11 @@
 --     Forte_Warlock/UI/Frame.lua for the four plates), which every one of
 --     them self-wires to this module and applies at login. The eight legal
 --     names are the catalog's FrameStrata (`SetFrameStrata`,
---     SimpleFrameAPIDocumentation.lua:1293), and the value is validated at
---     the consumer: a name outside the eight is stored as typed and
---     ignored, so the frame never falls off the screen.
+--     SimpleFrameAPIDocumentation.lua:1293); the row is a SEL picker of
+--     exactly those eight (STRATA_ITEMS) writing the same upper-case string
+--     the old text box stored. The consumers still validate the value, so a
+--     name outside the eight that is already stored (an old typo) is kept,
+--     shown as it is, and ignored by the frame: the page never breaks on it.
 --
 -- DROPPED, no consumer to give them (not rows, not keys, not tips):
 --   * `FrameSnap` + `FrameSnapDistance` + `FrameDistance`
@@ -96,24 +98,35 @@ FX.Settings:Register(M, {
     SummonStrata = DEFAULT_STRATA,
 })
 
---- The tip the source's own strata row carries (Localization.lua:441),
---- rendered from the eight names of the catalog.
-local STRATA_TIP = "Frame level of this module. Valid are, from lowest to"
-    .. " highest level: BACKGROUND, LOW, MEDIUM, HIGH, DIALOG, FULLSCREEN,"
-    .. " FULLSCREEN_DIALOG, TOOLTIP. Applied live; a name outside the eight"
-    .. " is kept as typed and ignored."
+--- The eight frame levels the add-on accepts, lowest to highest (the
+--- consumers' own list, e.g. Forte_Cooldown/UI/Timeline.lua `STRATA`).
+local STRATA_NAMES = {}
+for name in ("background low medium high dialog fullscreen"
+    .. " fullscreen_dialog tooltip"):gmatch("%S+") do
+    STRATA_NAMES[#STRATA_NAMES + 1] = name:upper()
+end
+local STRATA_ITEMS = {}
+for i, name in ipairs(STRATA_NAMES) do
+    STRATA_ITEMS[i] = { value = name, label = name }
+end
 
---- One strata row (the source's `STR` row type: a text field, the value the
---- player types). `tip` names the frame the row drives, because a row that
---- moves nothing on this class must not read as a live control.
+local STRATA_TIP = "Which of your windows draws on top. The list runs from"
+    .. " lowest (BACKGROUND) to highest (TOOLTIP); MEDIUM is the default."
+    .. " Takes effect at once."
+
+--- One frame-level row: a picker of the eight levels. `label` names the
+--- frame it drives.
 local function strataRow(s, key, label)
-    s.STR({
+    s.SEL({
         module = M, key = key,
         label = label,
-        strWidth = 140, maxLetters = 20,
+        pickWidth = 160,
+        items = STRATA_ITEMS,
         tip = STRATA_TIP,
     })
 end
+
+O.StrataNames = STRATA_NAMES
 
 O:RegisterPage({
     id = "Advanced",
@@ -122,83 +135,72 @@ O:RegisterPage({
     colour = O.C.SLATE,
     build = function(b)
         b.Tips({
-            "You will usually not have to change anything here."
-                .. " It's only for problem solving.",
-            "Every row on this page has a live consumer; the ones of the"
-                .. " original that have none here (frame snapping,"
-                .. " update intervals, option columns) are not on it.",
-            "The frame levels are the draw order of the module frames:"
-                .. " a module you can not click through, or that hides"
-                .. " behind a Blizzard dialog, is usually one name off.",
-            "The recycle icon left of every row restores just that option.",
+            "You rarely need to change anything here. These options are for fixing problems.",
+            "Frame level decides which window draws on top. If a Forte window hides behind another one or blocks your clicks, try another level.",
+            "The reset icon at the end of a row puts back just that option.",
         })
-        b.Section("General Module Options", function(s)
+        b.Section("Startup", function(s)
             s.CHK({
                 module = M, key = "ShowStartupText",
                 label = "Show startup text",
-                tip = "Show the ForteXorcist startup lines in your chat"
-                    .. " window. Off = a silent login; the line returns at"
-                    .. " the next login.",
+                tip = "Prints the ForteXorcist line in your chat window when"
+                    .. " you log in. Turn it off for a silent login.",
             })
         end, {
             module = M, keys = { "ShowStartupText" },
-            tip = "What the addon says when you log in.",
+            tip = "What the add-on says when you log in.",
         })
-        b.Section("Options Behavior", function(s)
+        b.Section("This Window", function(s)
             s.CHK({
                 module = M, key = "ExpandSubcats",
                 label = "Expand all",
-                tip = "Expand all sections. Off opens a page with its"
-                    .. " sections folded, except 'Some Tips' and 'Basics'."
-                    .. " Applied to a section that has no state of its own"
-                    .. " yet -- close and reopen the page (or switch"
-                    .. " profiles) to see the change.",
+                tip = "Opens every section when you open a page. Off, only"
+                    .. " the first section starts open. The tips box always"
+                    .. " starts folded. Applies to pages you open from now on.",
             })
             s.CHK({
                 module = M, key = "LoadExpandSubcats",
-                label = "Load expanded",
-                tip = "Remember which sections you folded yourself, per page"
-                    .. " and profile. Off keeps a fold for the page that is"
-                    .. " open now only.",
+                label = "Remember open/folded sections",
+                tip = "Remembers the sections you opened or folded yourself,"
+                    .. " for each page. Off, a page forgets them when it is"
+                    .. " rebuilt and starts as the Expand all setting says.",
             })
             s.CHK({
                 module = M, key = "AnimateScroll",
-                label = "Animate auto-scrolling",
-                tip = "Animates the scrolling of the options. This gives you"
-                    .. " a better feeling of 'where you are' in the options"
-                    .. " menu. Applied live to the mouse wheel.",
+                label = "Smooth scrolling",
+                tip = "The mouse wheel glides to its target instead of"
+                    .. " jumping. Takes effect at once.",
             })
         end, {
             module = M,
             keys = { "ExpandSubcats", "LoadExpandSubcats", "AnimateScroll" },
-            tip = "How this window itself behaves.",
+            tip = "How this window behaves.",
         })
-        -- The per-frame block: the source's own per-module sub-categories
-        -- of its Advanced category, one section per frame family.
+        -- The per-frame block: one section per frame family.
         b.Section("Cooldown Timer", function(s)
-            strataRow(s, "CooldownStrata", "Frame level (strata)")
+            strataRow(s, "CooldownStrata", "Frame level")
         end, {
             module = M, keys = { "CooldownStrata" },
-            tip = "The Forte Cooldowns bar.",
+            tip = "The cooldown bar.",
         })
         b.Section("Secondary Splash", function(s)
-            strataRow(s, "SplashStrata", "Frame level (strata)")
+            strataRow(s, "SplashStrata", "Frame level")
         end, {
             module = M, keys = { "SplashStrata" },
-            tip = "The Secondary Splash window.",
+            tip = "The big splash icon.",
         })
         b.Section("Spell Timer", function(s)
-            strataRow(s, "TimerStrata", "Frame level (strata)")
+            strataRow(s, "TimerStrata", "Frame level")
         end, {
             module = M, keys = { "TimerStrata" },
-            tip = "The Forte Spell Timers panel.",
+            tip = "The spell timer panel.",
         })
         b.Section("Hunter Tools", function(s)
-            strataRow(s, "HunterStrata", "Frame level (strata)")
+            strataRow(s, "HunterStrata", "Frame level")
         end, {
             module = M, keys = { "HunterStrata" },
-            tip = "The Hunter swing bar (a Hunter's frame; the row is live"
-                .. " on a Hunter, stored on every other class).",
+            tip = "The Hunter swing bar. Only Hunters see it; the level is"
+                .. " kept for every other class.",
         })
         b.Section("Warlock Tools", function(s)
             strataRow(s, "ShardStrata", "Frame level - Shard Spy")
@@ -209,8 +211,8 @@ O:RegisterPage({
             module = M,
             keys = { "ShardStrata", "SoulstoneStrata", "HealthstoneStrata",
                 "SummonStrata" },
-            tip = "The four Warlock plates (a warlock's frames; the rows are"
-                .. " live on a warlock, stored on every other class).",
+            tip = "The four Warlock windows. Only Warlocks see them; the"
+                .. " levels are kept for every other class.",
         })
     end,
 })

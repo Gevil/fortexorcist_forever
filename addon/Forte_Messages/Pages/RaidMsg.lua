@@ -494,84 +494,65 @@ end
 P.WIDGET_TIPS = P.WIDGET_TIPS or {}
 local TIPS = {}
 P.WIDGET_TIPS[M] = TIPS
-TIPS.OutputRaid = "The group master switch (the original's OutputRaid, "
-    .. "Forte_Core.lua:2518): RAID in a raid, PARTY in a party, a local "
-    .. "echo with no group. Applied live."
-TIPS.OutputEnable = "The channel master switch (the original's Output, "
-    .. "Forte_Core.lua:2519). Applied live."
-TIPS.OutputChannel = "Where the channel half goes: SAY, YELL or CHANNEL1"
-    .. "-CHANNEL10 (the ToChannel law, Forte_Core.lua:2058-2070). Anything "
-    .. "else is refused. Applied live."
-TIPS.ReadyAnnounce = "Announce to your party/raid when a tracked cooldown "
-    .. "pops (the CooldownLeft text below; the original's own default is "
-    .. "OFF). Applied live."
-TIPS.ReadyChannel = "The SAY/YELL/channel twin of the switch above. "
-    .. "Applied live."
-TIPS.ReadyAnnounceText = "Template; %%s is the spell (the original's "
-    .. "CooldownLeft, Forte_Core.lua:2527). Applied live."
-TIPS.ExpireAnnounce = "Announce to your party/raid when a Spell Timer "
-    .. "expires (the TimeLeft text below; opt-in). Applied live."
-TIPS.ExpireChannel = "The SAY/YELL/channel twin. Applied live."
-TIPS.ExpireAnnounceText = "Template; %%s1 the spell, %%s2 the target (the "
-    .. "original's TimeLeft, Forte_Core.lua:2525). Applied live."
-TIPS.ExpireAnnounceNoTargetText = "The no-target twin (TimeLeftNoTarg, "
-    .. "Forte_Core.lua:2526). Applied live."
-TIPS.SoulstoneAnnounce = "Announce to your party/raid when YOU create a "
-    .. "soulstone for someone (the original's SoulstoneSuccess, Warlock.lua:"
-    .. "365 -- the shipped default is OFF and stays OFF; opt-in). Applied "
-    .. "live."
-TIPS.SoulstoneChannel = "The SAY/YELL/channel twin. Applied live."
-TIPS.SoulstoneAnnounceText = "The original's text, verbatim: Soulstoned >> "
-    .. "%%s << Use it well! (Warlock.lua:365). Applied live."
-TIPS.SoulstoneStartParty = "Announce to your party/raid when YOU START the "
-    .. "soulstone cast on someone (the source's SoulstoneStart row, "
-    .. "Warlock.lua:294, the text verbatim from :352). The source ships this "
-    .. "ON (party bits 1) - tick to restore; the shipped default is OFF. "
-    .. "Applied live."
-TIPS.SoulstoneStartChannel = "The SAY/YELL/channel twin. Applied live."
-TIPS.SoulstoneStartText = "Template; %%s is the cast's target (the original's "
-    .. "\"Soulstoning >> %s << Now\", Warlock.lua:352). Applied live."
-TIPS.SoulstoneCancelParty = "Announce it when that cast ENDS WITHOUT "
-    .. "SUCCEEDING - interrupted or stopped (the source's SoulstoneCancel "
-    .. "row, Warlock.lua:295, the text verbatim from :353). The source ships "
-    .. "this ON (party bits 1) - tick to restore; the shipped default is "
-    .. "OFF. Applied live."
-TIPS.SoulstoneCancelChannel = "The SAY/YELL/channel twin. Applied live."
-TIPS.SoulstoneCancelText = "Template; %%s is the cast's target (the original's "
-    .. "\"Soulstoning >> %s << Cancelled\", Warlock.lua:353). Applied live."
-TIPS.SoulstoneStartWhisper = "Whisper the target when you start soulstoning "
-    .. "them (the source's SoulstoneStartWhisper, Warlock.lua:297, text "
-    .. ":357 -- the source ships it OFF; opt-in here too). No readable "
-    .. "target name on the cast, no whisper. Applied live."
-TIPS.SoulstoneStartWhisperText = "The whisper text (\">> Soulstoning you now "
-    .. "<<\", Warlock.lua:357). Applied live."
-TIPS.SoulstoneCancelWhisper = "Whisper the target when the cast is cancelled "
-    .. "(SoulstoneCancelWhisper, Warlock.lua:298, text :358; the source ships "
-    .. "it OFF). Applied live."
-TIPS.SoulstoneCancelWhisperText = "The whisper text (\"<< Soulstoning "
-    .. "cancelled >>\", Warlock.lua:358). Applied live."
-TIPS.SoulstoneSuccessWhisper = "Whisper the target when the stone goes up on "
-    .. "them (SoulstoneSuccessWhisper, Warlock.lua:299, text :359). THE ONE "
-    .. "row of this page the source ships ON ({[0]=true}) - the "
-    .. "shipped-default law puts it OFF with its siblings, tick to restore. "
-    .. "Applied live."
-TIPS.SoulstoneSuccessWhisperText = "The whisper text (\">> You are now "
-    .. "soulstoned! <<\", Warlock.lua:359). Applied live."
+TIPS.OutputRaid = "Lets announcements go to your raid, or to your party "
+    .. "if you are not in a raid. With no group, they only show in your "
+    .. "own chat."
+TIPS.OutputEnable = "Lets announcements go to Say, Yell or the channel "
+    .. "below."
+TIPS.OutputChannel = "Type SAY, YELL or CHANNEL1 to CHANNEL10. Anything "
+    .. "else is refused."
+local TWIN = "Also send it to Say, Yell or the channel set above."
+local TEXT = "The text that is sent."
+TIPS.ReadyAnnounce = "Announce to your group when one of your cooldowns "
+    .. "is ready. Off until you tick it."
+TIPS.ReadyChannel = TWIN
+TIPS.ReadyAnnounceText = TEXT .. " %%s is replaced by the spell name."
+TIPS.ExpireAnnounce = "Announce to your group when a timer runs out. Off "
+    .. "until you tick it."
+TIPS.ExpireChannel = TWIN
+TIPS.ExpireAnnounceText = TEXT .. " The first %%s is the spell, the "
+    .. "second is the target."
+TIPS.ExpireAnnounceNoTargetText = "The text sent when the timer has no "
+    .. "target. %%s is the spell."
+TIPS.SoulstoneAnnounce = "Announce to your group when you create a "
+    .. "soulstone for someone. Off until you tick it."
+TIPS.SoulstoneChannel = TWIN
+TIPS.SoulstoneAnnounceText = TEXT .. " %%s is the player who gets the "
+    .. "soulstone."
+TIPS.SoulstoneStartParty = "Announce to your group when you start casting "
+    .. "a soulstone on someone. Off until you tick it."
+TIPS.SoulstoneStartChannel = TWIN
+TIPS.SoulstoneStartText = TEXT .. " %%s is the player you are "
+    .. "soulstoning."
+TIPS.SoulstoneCancelParty = "Announce to your group when that cast is "
+    .. "interrupted or stopped before it finishes. Off until you tick it."
+TIPS.SoulstoneCancelChannel = TWIN
+TIPS.SoulstoneCancelText = TEXT .. " %%s is the player you were "
+    .. "soulstoning."
+TIPS.SoulstoneStartWhisper = "Whisper the target when you start "
+    .. "soulstoning them. Nothing is sent if the game does not give a "
+    .. "target name."
+TIPS.SoulstoneStartWhisperText = "The text whispered to the target."
+TIPS.SoulstoneCancelWhisper = "Whisper the target when the cast is "
+    .. "cancelled."
+TIPS.SoulstoneCancelWhisperText = "The text whispered to the target."
+TIPS.SoulstoneSuccessWhisper = "Whisper the target when the soulstone "
+    .. "goes up on them."
+TIPS.SoulstoneSuccessWhisperText = "The text whispered to the target."
 
--- The cast rows' tips, generated from the table (the fade rows' tips are
--- generated the same way, in the section meta).
+-- The cast rows' tips, generated from the table. (`row.note` stays as data
+-- for the source-record tests; it is not shown to players.)
 do
     for _ = 1, #P.CAST_ROWS do
         local row = P.CAST_ROWS[_]
-        local src = "The source's " .. row.key .. " row (" .. row.src
-            .. "), the text verbatim. " .. (row.note or "")
-        TIPS[row.prefix .. "CastParty"] = "Announce to your party/raid when "
-            .. "YOU cast " .. row.spell .. " (opt-in). " .. src
-            .. " Applied live."
-        TIPS[row.prefix .. "CastChannel"] = "The SAY/YELL/channel twin of "
-            .. "the switch above. Applied live."
-        TIPS[row.prefix .. "CastText"] = "Template; %%s is your cast's "
-            .. "target. " .. src .. " Applied live."
+        local inert = ((row.note or ""):find("INERT ON THIS BUILD", 1, true))
+            and " This spell is not in this game version, so it never "
+                .. "fires." or ""
+        TIPS[row.prefix .. "CastParty"] = "Announce to your group when you "
+            .. "cast " .. row.spell .. ". Off until you tick it." .. inert
+        TIPS[row.prefix .. "CastChannel"] = TWIN
+        TIPS[row.prefix .. "CastText"] = TEXT
+            .. (row.target and " %%s is the target of your cast." or "")
     end
 end
 
@@ -579,20 +560,16 @@ end
 do
     for _ = 1, #P.PET_ROWS do
         local row = P.PET_ROWS[_]
-        local src = "The source's " .. row.key .. " row (" .. row.src
-            .. "), the text verbatim."
-        local who = "your felguard casts " .. row.spell
+        local who = "your pet casts " .. row.spell
         if row.ready then
-            who = "the pet spell's cooldown (the data row's cooldownMs) "
-                .. "runs out after your felguard's cast of " .. row.spell
+            who = row.spell .. " is ready to use again after your pet "
+                .. "cast it"
         end
-        TIPS[row.key .. "Party"] = "Announce to your party/raid when "
-            .. who .. " (opt-in; the source ships this row silent, bits 0). "
-            .. src .. " Applied live."
-        TIPS[row.key .. "Channel"] = "The SAY/YELL/channel twin of the "
-            .. "switch above. Applied live."
-        TIPS[row.key .. "Text"] = "Template; %%s is the cast's target"
-            .. " (the no-%s rows ignore it). " .. src .. " Applied live."
+        TIPS[row.key .. "Party"] = "Announce to your group when " .. who
+            .. ". Off until you tick it."
+        TIPS[row.key .. "Channel"] = TWIN
+        TIPS[row.key .. "Text"] = TEXT
+            .. (row.target and " %%s is the target." or "")
     end
 end
 
@@ -608,10 +585,10 @@ function P.RegisterRaidMsgPage()
             colour = O.C.GREEN,
             build = function(b)
                 b.Tips({
-                    "Announcements go to your RAID in a raid and to your PARTY in a party (the ToGroup law), to SAY/YELL/a channel on the channel half (the ToChannel law).",
-                    "Inside instances the client locks addon chat (chat-messaging-lockdown): the gate then skips the send, counts it, and /fx messages shows the count -- nothing pretends a swallowed line went.",
-                    "Every announce row is opt-in: EVERY group, channel and whisper checkbox on this page ships OFF (the three announce rows, the twelve fade/break boxes, the 40 cast-announce boxes, the 18 Warlock pet-cast boxes and the Warlock soulstone row's eight group/channel boxes and three whisper boxes), so a default install sends nothing to anyone. The original's own bits ride each row's tip (Banish/Enslave/Seduction ship party-ON, Warlock.lua:372-391; the 20 Druid/Paladin/Warrior cast rows ship party-ON too, and Warrior Vigilance is the one row the source ships silent; all nine Warlock pet rows ship silent, :355-364; the soulstone Start/Cancel rows ship party-ON and its Success whisper is the one row of the page the source ships ON, :359) - tick to restore.",
-                    "No raid-target data is read anywhere in this module (the target is your own cast's, the names your own events carry).",
+                    "Announcements go to your raid or party, or to Say/Yell/a chat channel if you turn that on. Every announcement is OFF until you tick it.",
+                    "Inside instances the game blocks addon chat, so nothing is sent there (see /fx messages for counts).",
+                    "Each spell has its own text and its own group and channel boxes. Edit the text to say what you like.",
+                    "Soulstone whispers to your target are in the Soulstone section.",
                 })
                 b.Section("Master switches", function(s)
                     s.CHK({ module = M, key = "OutputRaid",
@@ -625,14 +602,14 @@ function P.RegisterRaidMsgPage()
                 end, {
                     module = M,
                     keys = { "OutputRaid", "OutputEnable", "OutputChannel" },
-                    tip = "The two master switches (OutputRaid / Output).",
+                    tip = "Switches that allow group and channel announcements.",
                 })
                 b.Section("Cooldown Ready", function(s)
                     s.CHK({ module = M, key = "ReadyAnnounce",
-                        label = "Announce to group (opt-in)",
+                        label = "Announce to group",
                         tip = TIPS.ReadyAnnounce })
                     s.CHK({ module = M, key = "ReadyChannel",
-                        label = "Announce to channel (opt-in)",
+                        label = "Announce to channel",
                         tip = TIPS.ReadyChannel })
                     s.STR({ module = M, key = "ReadyAnnounceText",
                         label = "Text", tip = TIPS.ReadyAnnounceText })
@@ -640,14 +617,14 @@ function P.RegisterRaidMsgPage()
                     module = M,
                     keys = { "ReadyAnnounce", "ReadyChannel",
                         "ReadyAnnounceText" },
-                    tip = "The CooldownLeft announce half.",
+                    tip = "Announce when one of your cooldowns is ready.",
                 })
                 b.Section("Timer Expiry", function(s)
                     s.CHK({ module = M, key = "ExpireAnnounce",
-                        label = "Announce to group (opt-in)",
+                        label = "Announce to group",
                         tip = TIPS.ExpireAnnounce })
                     s.CHK({ module = M, key = "ExpireChannel",
-                        label = "Announce to channel (opt-in)",
+                        label = "Announce to channel",
                         tip = TIPS.ExpireChannel })
                     s.STR({ module = M, key = "ExpireAnnounceText",
                         label = "Text", tip = TIPS.ExpireAnnounceText })
@@ -658,15 +635,16 @@ function P.RegisterRaidMsgPage()
                     module = M,
                     keys = { "ExpireAnnounce", "ExpireChannel",
                         "ExpireAnnounceText", "ExpireAnnounceNoTargetText" },
-                    tip = "The TimeLeft announce half.",
+                    tip = "Announce when a timer runs out.",
                 })
                 for _ = 1, #P.FADE_ROWS do
                     local row = P.FADE_ROWS[_]
                     b.Section(row.spell .. " (CC fade/break)", function(s)
                         s.STR({ module = M,
                             key = row.prefix .. "FadeText",
-                            label = "Fade text (its first number is the "
-                                .. "warning lead)" })
+                            label = "Fade text",
+                            tip = "The first number in the text is how "
+                                .. "many seconds ahead it warns you." })
                         s.CHK({ module = M,
                             key = row.prefix .. "FadeParty",
                             label = "Announce the fade to group" })
@@ -690,11 +668,9 @@ function P.RegisterRaidMsgPage()
                             row.prefix .. "BreakText",
                             row.prefix .. "BreakParty",
                             row.prefix .. "BreakChannel" },
-                        tip = "The original's " .. row.spell
-                            .. " fade/break rows (the texts verbatim; the "
-                            .. "fade text's first number IS the warning "
-                            .. "lead, ST_GetFadeTime, Forte_Timer.lua:"
-                            .. "1590-1603). " .. (row.note or ""),
+                        tip = "Announce when " .. row.spell .. " is about to fade "
+                            .. "or breaks early. Every box is off until you "
+                            .. "tick it.",
                     })
                 end
                 -- The 20 cast announce rows, wave 2b T2. One section per
@@ -708,64 +684,57 @@ function P.RegisterRaidMsgPage()
                             label = "Text",
                             tip = TIPS[row.prefix .. "CastText"] })
                         s.CHK({ module = M, key = row.prefix .. "CastParty",
-                            label = "Announce to group (opt-in)",
+                            label = "Announce to group",
                             tip = TIPS[row.prefix .. "CastParty"] })
                         s.CHK({ module = M, key = row.prefix .. "CastChannel",
-                            label = "Announce to channel (opt-in)",
+                            label = "Announce to channel",
                             tip = TIPS[row.prefix .. "CastChannel"] })
                     end, {
-                        tip = "Announces when YOU cast " .. row.spell
-                            .. " (the " .. row.key .. " row, " .. row.src
-                            .. "), the " .. row.group .. " group of the "
-                            .. "source's layout. Every send ships OFF "
-                            .. "(the shipped-default law); the source's "
-                            .. "own bits for this row are " .. row.bits
-                            .. " (0 silent, 1 party).",
+                        tip = "Announces when you cast " .. row.spell
+                            .. ". Every box is off until you tick it.",
                     })
                 end
                 b.Section("Soulstone", function(s)
                     s.CHK({ module = M, key = "SoulstoneAnnounce",
-                        label = "Announce to group (opt-in)",
+                        label = "Announce to group",
                         tip = TIPS.SoulstoneAnnounce })
                     s.CHK({ module = M, key = "SoulstoneChannel",
-                        label = "Announce to channel (opt-in)",
+                        label = "Announce to channel",
                         tip = TIPS.SoulstoneChannel })
                     s.STR({ module = M, key = "SoulstoneAnnounceText",
                         label = "Text", tip = TIPS.SoulstoneAnnounceText })
-                    -- The cast-phase pair + the whisper trio of the same
-                    -- source section (Warlock.lua:294-299).
                     s.CHK({ module = M, key = "SoulstoneStartParty",
-                        label = "Cast start: announce to group (opt-in)",
+                        label = "Cast start: announce to group",
                         tip = TIPS.SoulstoneStartParty })
                     s.CHK({ module = M, key = "SoulstoneStartChannel",
-                        label = "Cast start: announce to channel (opt-in)",
+                        label = "Cast start: announce to channel",
                         tip = TIPS.SoulstoneStartChannel })
                     s.STR({ module = M, key = "SoulstoneStartText",
                         label = "Cast start: text",
                         tip = TIPS.SoulstoneStartText })
                     s.CHK({ module = M, key = "SoulstoneCancelParty",
-                        label = "Cast cancel: announce to group (opt-in)",
+                        label = "Cast cancel: announce to group",
                         tip = TIPS.SoulstoneCancelParty })
                     s.CHK({ module = M, key = "SoulstoneCancelChannel",
-                        label = "Cast cancel: announce to channel (opt-in)",
+                        label = "Cast cancel: announce to channel",
                         tip = TIPS.SoulstoneCancelChannel })
                     s.STR({ module = M, key = "SoulstoneCancelText",
                         label = "Cast cancel: text",
                         tip = TIPS.SoulstoneCancelText })
                     s.CHK({ module = M, key = "SoulstoneStartWhisper",
-                        label = "Cast start: whisper the target (opt-in)",
+                        label = "Cast start: whisper the target",
                         tip = TIPS.SoulstoneStartWhisper })
                     s.STR({ module = M, key = "SoulstoneStartWhisperText",
                         label = "Cast start: whisper text",
                         tip = TIPS.SoulstoneStartWhisperText })
                     s.CHK({ module = M, key = "SoulstoneCancelWhisper",
-                        label = "Cast cancel: whisper the target (opt-in)",
+                        label = "Cast cancel: whisper the target",
                         tip = TIPS.SoulstoneCancelWhisper })
                     s.STR({ module = M, key = "SoulstoneCancelWhisperText",
                         label = "Cast cancel: whisper text",
                         tip = TIPS.SoulstoneCancelWhisperText })
                     s.CHK({ module = M, key = "SoulstoneSuccessWhisper",
-                        label = "Stone goes up: whisper the target (opt-in)",
+                        label = "Stone goes up: whisper the target",
                         tip = TIPS.SoulstoneSuccessWhisper })
                     s.STR({ module = M, key = "SoulstoneSuccessWhisperText",
                         label = "Stone goes up: whisper text",
@@ -783,14 +752,8 @@ function P.RegisterRaidMsgPage()
                         "SoulstoneCancelWhisperText",
                         "SoulstoneSuccessWhisper",
                         "SoulstoneSuccessWhisperText" },
-                    tip = "The SoulstoneSuccess announce half (the source's "
-                        .. "SoulstoneSuccess, Warlock.lua:296) plus the cast "
-                        .. "pair SoulstoneStart / SoulstoneCancel "
-                        .. "(:294-295) and the whisper trio (:297-299). The "
-                        .. "source ships Start/Cancel party-ON (bits 1) and "
-                        .. "the Success whisper ON; every box here ships OFF "
-                        .. "(the shipped-default law) and the texts are the "
-                        .. "source's verbatim words (:352-359).",
+                    tip = "Announcements and whispers about your soulstones. "
+                        .. "Every box is off until you tick it.",
                 })
                 -- The nine Warlock pet rows (Wave 4 item 6): the source's
                 -- Pet sub-category rows (Warlock.lua:305-328) -- the Seduce
@@ -808,10 +771,10 @@ function P.RegisterRaidMsgPage()
                         s.STR({ module = M, key = row.key .. "Text",
                             label = "Text", tip = TIPS[row.key .. "Text"] })
                         s.CHK({ module = M, key = row.key .. "Party",
-                            label = "Announce to group (opt-in)",
+                            label = "Announce to group",
                             tip = TIPS[row.key .. "Party"] })
                         s.CHK({ module = M, key = row.key .. "Channel",
-                            label = "Announce to channel (opt-in)",
+                            label = "Announce to channel",
                             tip = TIPS[row.key .. "Channel"] })
                     end, {
                         module = M,
@@ -819,18 +782,10 @@ function P.RegisterRaidMsgPage()
                             row.key .. "Channel" },
                         tip = (row.ready
                                 and "Announces when " .. row.spell
-                                    .. "'s cooldown (the generated data "
-                                    .. "row's cooldownMs) runs out after "
-                                    .. "your pet cast it"
-                                or "Announces when YOUR PET casts "
-                                    .. row.spell)
-                            .. " (the " .. row.key .. " row, " .. row.src
-                            .. "), the " .. row.group .. " sub-category of "
-                            .. "the source's layout. Every send ships OFF "
-                            .. "(the shipped-default law); the source's own "
-                            .. "bits for this row are " .. row.bits
-                            .. " (0 silent, 1 party) -- the source ships "
-                            .. "all nine pet rows at 0.",
+                                    .. " is ready again after your pet cast it."
+                                or "Announces when your pet casts "
+                                    .. row.spell .. ".")
+                            .. " Every box is off until you tick it.",
                     })
                 end
             end,

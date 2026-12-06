@@ -90,45 +90,41 @@ O:RegisterPage({
         -- checkbox and the header icon read it.
         pushLiveLock()
         b.Tips({
-            "Off by default, exactly like the original. A ready cooldown",
-            "runs its icon through the source's bell here: the icon fades",
-            "in while it grows to the peak half-way through a fixed 1.0 s",
-            "window, then rides back down. Unlocking the window shows a",
-            "placeholder icon while it idles.",
-            "Drag the window (with Lock off) to place it; /fx lock|unlock",
-            "moves it together with the Cooldown bar and Global Frame Lock.",
+            "Off by default. When a cooldown is ready its icon grows, then shrinks, over one second.",
+            "Unlock the icon and drag it to place it. While unlocked it shows a placeholder.",
+            "/fx lock and /fx unlock move it together with the Cooldown bar.",
             "The recycle icon on a section restores that section's defaults.",
         })
         b.Section("Basics", function(s)
-            s.CHK({ module = M, key = "Enable", label = "Enable Secondary Splash icon",
-                tip = "This splash icon can be moved to anywhere in your interface. Unlock it to position it (FWL.CD_SPLASH3, Forte_Cooldown/Localization.lua:126; the SPLASH2 row :1776). Off hides the window and drops live pops (the original's default is off, Forte_Cooldown.lua :1869). Live." })
+            s.CHK({ module = M, key = "Enable", label = "Big splash icon (movable)",
+                tip = "Shows a big icon you can place anywhere when a cooldown is ready. For the small pulse on the bar, see the Cooldown page." })
             s.CHK({ module = M, key = "Lock", label = "Lock",
-                tip = "Lock the splash window against dragging (moves with /fx lock|unlock and Global Frame Lock)." })
+                tip = "Lock the splash icon so it cannot be dragged. It follows /fx lock and Global Frame Lock." })
         end, {
             module = M, keys = { "Enable", "Lock" },
             tip = "Master switch and position lock.",
         })
         b.Section("Splash Curve", function(s)
-            s.NUM({ module = M, key = "SecondSplashMax", label = "Splash icon active scale",
+            s.NUM({ module = M, key = "SecondSplashMax", label = "Big splash peak size",
                 min = 0.1, max = 20, step = 0.1,
-                tip = "Set what scale factor to use for the icon splash at the middle of the splash animation (FWL.CD_SPLASH2, Forte_Cooldown/Localization.lua:124; the SPLASH2 row :1779, SetRange(0.1) so the floor is 0.1): the bell peaks mid-window at an icon of 32 x this px, then rides back down (default 4, Forte_Cooldown.lua :1870, :1027). Live." })
-            s.NUM({ module = M, key = "SplashMax", label = "Max simultaneous",
+                tip = "How big the splash icon grows at its peak, as a multiple of a 32 pixel icon. The default is 4." })
+            s.NUM({ module = M, key = "SplashMax", label = "Max splashes at once",
                 min = 1, max = 16, step = 1,
-                tip = "At most this many splashes at once; a pop over the cap is dropped (default 8, spec CD-28). Live." })
+                tip = "Extra splashes beyond this number are skipped. The default is 8." })
             s.CHK({ module = M, key = "SplashGlow", label = "Show icon Glow",
-                tip = "Show a glow around the icons that matches the bar color (FWL.SHOW_GLOW, Forte_Cooldown/Localization.lua:145; the SPLASH2 row :1780): crop the icon to 0.133..0.867 and add the Spark2 glow at 2.2x (Forte_Cooldown.lua :978-988, :1031-1034). Live." })
+                tip = "Show a glow around the splash icon in the bar's colour." })
         end, {
             module = M,
             keys = { "SecondSplashMax", "SplashMax", "SplashGlow" },
-            tip = "The bell peak, the simultaneous cap and the glow. Every splash runs the fixed 1.0 s window.",
+            tip = "How big the splash grows, how many can show at once, and the glow. Every splash lasts one second.",
         })
         b.Section("Frame Appearance", function(s)
             s.NUM({ module = M, key = "Alpha", label = "Alpha",
                 min = 0.05, max = 1, step = 0.05,
-                tip = "Window alpha (default 0.7, Forte_Cooldown.lua :1872). Live." })
+                tip = "How see-through the splash icon is. The default is 0.7." })
             s.NUM({ module = M, key = "Scale", label = "Scale",
                 min = 0.5, max = 8, step = 0.1,
-                tip = "Normal icon size = 32 x this (default 2, Forte_Cooldown.lua :1873). Live." })
+                tip = "Resting icon size as a multiple of a 32 pixel icon. The default is 2." })
         end, {
             module = M, keys = { "Alpha", "Scale" },
             tip = "Window alpha and the base icon scale.",

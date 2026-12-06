@@ -23,7 +23,7 @@ Severity: **A** = a bug or a defect the player trips over, **B** = clear frictio
 
 | # | Finding | Proposed fix |
 |---|---|---|
-| B1 | **Bar text contrast** on the Spell Timer: a fixed light blue for time and name on yellow / red bars; group headers faint. | White text with a black outline on bars, or text colour per bar colour |
+| B1 | **Bar text contrast** on the Spell Timer. CORRECTION (same day): the light-blue text in my capture came from a saved `ColourNormal` in the emulator's test profile; the shipped default and the owner's profile are white (`Skin.NormalColor` 1,1,1,1; the owner's own screenshots show white). What remains true: white text on the yellow and red bars is still weak against busy scenery, and the group headers are faint. | Done in 1.1.0: white text + black outline on the times and names, near-white (0.92) outlined group headers. A saved colour still wins |
 | B2 | **Cooldown-bar scale labels** "0 / 1 / 30 / 60" are nearly invisible and have no unit. | Brighter, "s" suffix, fewer labels |
 | B3 | **Options: the tile grid takes about 45 % of the window**, so a page shows 6-8 rows; the tile grid also lists 6 Warlock-only tiles (dimmed) on a Hunter. | Smaller tile strip (one row, or a left column); hide other classes' tiles |
 | B4 | **Tips block on every page** pushes settings down. | Collapsed by default after the first visit, or a single "?" row |

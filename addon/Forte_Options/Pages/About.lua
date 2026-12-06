@@ -25,9 +25,8 @@ O:RegisterPage({
     colour = O.C.GREY,
     build = function(b)
         b.Tips({
-            "ForteXorcist for WoW Forever - rebuilt from the spirit of Xus's addon.",
-            "This is NOT a port of the 2012 code (PLAN.md §1); the original stays",
-            "the visual and functional law (docs/refs/).",
+            "ForteXorcist for WoW Forever: cooldown and spell timers, alerts and class tools.",
+            "Found a problem? Report it at github.com/Gevil/fortexorcist_forever.",
         })
         b.Section("About ForteXorcist", function(s)
             s.INFO({ label = "Addon version", value = FX.CONST.VERSION })

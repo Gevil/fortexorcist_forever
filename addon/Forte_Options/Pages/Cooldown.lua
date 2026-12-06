@@ -142,9 +142,9 @@ FX.Settings:Register(M, {
     BarColor = { 1, 1, 1, 0.20 },
     BgColor = { 0, 0, 0, 0.50 },
     -- The APPEARANCE row "Bar text" (:1765, FWL.BAR_TEXT,
-    -- Localization.lua:1019), default {1,1,1,0.20} (:1838): the TIME-TAG
-    -- text colour (the source's only consumer: SetTimeTags :1270, :1289).
-    TextColor = { 1, 1, 1, 0.20 },
+    -- Localization.lua:1019), default {1,1,1,0.90} (raised from 0.20, which was
+    -- too faint to read): the TIME-TAG text colour (SetTimeTags :1270, :1289).
+    TextColor = { 1, 1, 1, 0.90 },
     Spark = true,
     -- Header-bar frame fields (OP-06: scale 0.2..5.0, alpha 0.1..1.0)
     Scale = 1.0,
@@ -214,9 +214,9 @@ O:RegisterPage({
         -- unchecked Lock box.
         pushLiveLock()
         b.Tips({
-            "One power-scale timeline: fresh cooldowns ride in from the right.",
-            "Drag the bar (with Lock off) to place it; the position is saved.",
-            "Colour squares open the colour picker; values print as r g b a.",
+            "One timeline: new cooldowns enter at one end and move toward ready.",
+            "Unlock the bar and drag it to place it. The position is saved.",
+            "Colour squares open the colour picker.",
             "The recycle icon on a section restores that section's defaults.",
         })
         b.Section("Basics", function(s)
@@ -227,13 +227,13 @@ O:RegisterPage({
             -- CD-35 geometry modes, the original's BASICS rows in its order
             -- (labels verbatim: Localization.lua :108-111, :510-511).
             s.CHK({ module = M, key = "Vertical", label = "Flip to vertical",
-                tip = "Change the bar orientation from horizontal to vertical: the icons stack bottom -> top along the bar's height (Forte_Cooldown.lua :1446-1448, :1476-1479). Live." })
+                tip = "Turn the bar upright: icons run from bottom to top." })
             s.CHK({ module = M, key = "Flip", label = "Flip bar direction",
-                tip = "Flip the timer bar direction: the icons run right -> left (top -> bottom when vertical) with the time tags and the fills mirrored (Forte_Cooldown.lua :1440-1443). Live." })
+                tip = "Reverse the direction icons travel along the bar." })
             s.CHK({ module = M, key = "HideZero", label = "Auto-hide when no cooldowns",
-                tip = "Hide the cooldown timer scale and background when you have no visible cooldowns; the bar returns with the first one (Forte_Cooldown.lua :1348). Live." })
+                tip = "Hide the bar while nothing is on cooldown. It comes back with the next cooldown." })
             s.CHK({ module = M, key = "HideCombat", label = "Hide when out of combat",
-                tip = "Hide the frame when you get out of combat (FWL.TIMER_HIDE, Forte_Core/Localization.lua:526; the source's BASICS row :1708). Auto-hides the bar out of combat, live with the combat state." })
+                tip = "Hide the bar whenever you are out of combat." })
             -- Wave I-3c (docs/research/upstream-addons-2026-11-03.md §6 "Test
             -- Mode", ranked row 3): the demo control. An ACTION row -- W.BTN
             -- carries no `key` -- deliberately NOT a checkbox: a W.CHK writes
@@ -249,7 +249,7 @@ O:RegisterPage({
             s.BTN({
                 label = "Fill the frames with test data",
                 text = "Fill",
-                tip = "Demo mode (/fx test): put synthetic entries of your OWN spells on the cooldown bar, the splash and the Spell Timer so you can place and judge the frames without a fight. Nothing is sent, nothing is saved, real data resumes -- and a combat start, a logout or a second press scrubs every test entry. It refuses to start while you are in combat.",
+                tip = "Demo mode (/fx test): puts made-up entries for your own spells on the cooldown bar, the splash and the Spell Timer so you can place them without a fight. Nothing is saved. Starting combat, logging out or a second press scrubs every test entry. It will not start in combat.",
                 enabled = true,
                 onPress = function()
                     if FX.TestMode then FX.TestMode:Toggle() end
@@ -261,120 +261,126 @@ O:RegisterPage({
                 "HideCombat" },
             tip = "Master switch, position lock, bar geometry and visibility.",
         })
-        b.Section("Specifics", function(s)
-            -- CD-31, the SPECIFICS row :1714 (label verbatim,
-            -- Localization.lua :158-159).
-            s.CHK({ module = M, key = "Warn", label = "Spell on cooldown Warning",
-                tip = "When you try to use an ability that is on cooldown, the timer will focus on this ability: the icon flashes and takes the group's focus (Forte_Cooldown.lua :933-946, :860-877). Live." })
+        b.Section("Size and look", function(s)
             s.NUM({ module = M, key = "Width", label = "Width",
                 min = 60, max = 1024, step = 1,
-                tip = "Bar width in px (default 250). Resizes the bar live." })
+                tip = "Bar width in pixels. The default is 250." })
             s.NUM({ module = M, key = "Height", label = "Height",
                 min = 12, max = 128, step = 1,
-                tip = "Bar height in px (default 24). Icon size rides it; resizes live." })
+                tip = "Bar height in pixels. Icons follow it unless you set a custom icon size. The default is 24." })
             -- The FRAME SIZING block's third row (:1760), the NU2 type =
             -- one value editbox plus its `[0]` gate (the gate rides its
-            -- own labelled box, the TIME RANGE pair convention). Labels
-            -- verbatim: FWL.ICON_SIZE "Icon size", FWL.ICON_SIZE_TT
-            -- "Set the icon sizes independently from the bar height"
-            -- (Forte_Cooldown/Localization.lua:173-174).
+            -- own labelled box, the TIME RANGE pair convention). Source:
+            -- FWL.ICON_SIZE / FWL.ICON_SIZE_TT (Forte_Cooldown/Localization.lua:173-174);
+            -- gate default OFF (Forte_Cooldown.lua :1805, law :1151, :1364).
             s.CHK({ module = M, key = "IconSizeOn",
                 label = "Enable custom icon size",
-                tip = "The checkbox of the source's \"Icon size\" row (the NU2 at Forte_Cooldown.lua:1760: a value plus its [0] gate, gate default OFF :1805). Off, the icons ride the bar height -- the shipped law (:1151, :1364). Live." })
+                tip = "Off: icons are as tall as the bar. On: icons use the Icon size below." })
             s.NUM({ module = M, key = "IconSize", label = "Icon size",
                 min = 1, max = 256, step = 1,
-                tip = "Set the icon sizes independently from the bar height (Forte_Cooldown.lua:1760, default 36 :1805, behind its Enable box). Resizes the icons, their glows, the splashes and the ready pulses; the axis curve, the time tags and the segments keep riding the bar height (:502, :1236), so the icons grow in place. Live." })
-            -- The SPECIFICS icon block of the source, in its row order
-            -- (:1716-1719), its labels verbatim (Forte_Cooldown/
-            -- Localization.lua :118, :161, :140, :185). `Alpha`/`AlphaMax`
-            -- ride the `BarAlpha`/`BarAlphaMax` keys: this module's `Alpha`
-            -- key is the header frame's alpha (OP-06), a different law.
+                tip = "Icon size in pixels when custom icon size is on. It also sizes glows and splashes, but not the time scale. The default is 36." })
+            -- `Alpha`/`AlphaMax` of the source ride the `BarAlpha`/
+            -- `BarAlphaMax` keys: this module's `Alpha` key is the header
+            -- frame's alpha (OP-06), a different law. Source rows
+            -- :1716-1719, defaults :1818/:1819/:1835/:1837.
             s.NUM({ module = M, key = "BarAlpha", label = "Minimum bar alpha",
                 min = 0, max = 1, step = 0.05,
-                tip = "This is the visibility (alpha) for a bar at its maximum cooldown duration. In other words, the minimum visibility a bar can get (Forte_Cooldown.lua:1716, default 0.2 :1818). The segment fill runs AlphaMax-(AlphaMax-Alpha)*t7 (:1404) and a fresh icon fades in from here (:1402). Live." })
+                tip = "How visible the longest cooldowns are (0 to 1). The default is 0.2." })
             s.NUM({ module = M, key = "BarAlphaMax", label = "Maximum bar alpha",
                 min = 0, max = 1, step = 0.05,
-                tip = "This is the visibility (alpha) for a bar at its minimum cooldown duration. In other words, the maximum visibility a bar can get (Forte_Cooldown.lua:1717, default 1.0 :1819). A settled icon rides exactly this. Live." })
+                tip = "How visible the shortest cooldowns are (0 to 1). The default is 1." })
             s.CHK({ module = M, key = "IconTime", label = "Show Icon text",
-                tip = "Enable to show the time text on the cooldown icons themselves (Forte_Cooldown.lua:1718, default on :1835). Shown/hidden live on every icon." })
+                tip = "Show the time left on each cooldown icon." })
             s.CHK({ module = M, key = "IconTextColorOn",
                 label = "Use custom icon text color",
-                tip = "The checkbox of the source's \"Icon text color\" row (:1719, the CO2 type: a colour plus its [0] gate, default OFF :1837). On, the icon text takes the colour below; off, it takes the colour of its icon (Forte_Cooldown.lua:1419-1425). Live." })
+                tip = "On: icon text uses the colour below. Off: it uses the icon's own colour." })
             s.COL({ module = M, key = "IconTextColor", label = "Icon text color",
-                tip = "Use a custom icon text color. If unchecked, the text will take the color of the icon (Forte_Cooldown.lua:1719, default white :1837). Retints every icon on the bar live." })
-            -- The SPLASH block (:1723-1724), labels verbatim (:122, :124).
-            s.CHK({ module = M, key = "Splash", label = "Splash ready cooldowns",
-                tip = "This will show an icon 'splash' at the origin of the cooldown timer each time a cooldown is ready (Forte_Cooldown.lua:1723, default on :1811; the draw gate is s.Splash at :1380). Live: off also clears the splash on screen." })
-            s.CHK({ module = M, key = "SplashOnCast", label = "Splash icons when cast",
-                tip = "Also play the splash on the icon at the moment a cooldown first appears on the bar (when you cast it), in addition to the splash at the origin when it is ready. Off by default: the original ForteXorcist did NOT do this - it plays its single splash only when a cooldown comes ready (issue #1). Needs 'Splash ready cooldowns' on. Live: off also clears cast splashes on screen." })
-            s.NUM({ module = M, key = "SplashFactor", label = "Splash icon active scale",
-                min = 1, max = 20, step = 0.5,
-                tip = "Set what scale factor to use for the icon splash at the middle of the splash animation (Forte_Cooldown.lua:1724, default 4 :1812, the row's floor is 1). The splash grows to this many times the icon. Live." })
-            s.NUM({ module = M, key = "MaxTime", label = "Time scale max (sec)",
-                min = 5, max = 3600, step = 10,
-                tip = "Set the scale of the cooldown bar, by giving the biggest cooldown time in seconds(!) that the bar should display. Cooldowns outside your scale will still show at the end of the bar (Forte_Cooldown.lua:1727, default 300). Curve updates live." })
-            s.NUM({ module = M, key = "PowerScale", label = "Use power of",
-                min = 0.1, max = 1.0, step = 0.01,
-                tip = "Setting this to a lower value means the Cooldown icons will speed up toward the end faster. Setting this to 1.0 means the Cooldown icons will have a constant speed (Forte_Cooldown.lua:1728, default 0.33, the row's range is 0.1-1). Curve updates live." })
-            -- The TIME RANGE filters (:1729-1732). The source renders each
-            -- one as an NU2 = one value editbox plus its [0] gate checkbox;
-            -- the page has one row per key, so the gate gets its own
-            -- labelled box and the value row keeps the source's label.
-            s.CHK({ module = M, key = "MinRangeOn",
-                label = "Enable minimum duration filter",
-                tip = "The checkbox of the source's \"Minimum duration\" row (the NU2 type at Forte_Cooldown.lua:1729: a value plus its [0] gate, gate default OFF :1826). Off, the filter is inert. Live." })
-            s.NUM({ module = M, key = "MinRange", label = "Minimum duration",
-                min = 0, max = 3600, step = 1,
-                tip = "Minimum total duration cooldowns must have to be displayed in this cooldown timer instance (Forte_Cooldown.lua:1729, default 0 :1826). Behind its Enable box; the filter runs the pass, live." })
-            s.CHK({ module = M, key = "MaxRangeOn",
-                label = "Enable maximum duration filter",
-                tip = "The checkbox of the source's \"Maximum duration\" row (NU2, Forte_Cooldown.lua:1730, gate default OFF :1827). Live." })
-            s.NUM({ module = M, key = "MaxRange", label = "Maximum duration",
-                min = 0, max = 3600, step = 1,
-                tip = "Maximum total duration cooldowns must have to be displayed in this cooldown timer instance (Forte_Cooldown.lua:1730, default 3600 :1827). Behind its Enable box; live." })
-            s.CHK({ module = M, key = "MinRemainingOn",
-                label = "Enable minimum remaining filter",
-                tip = "The checkbox of the source's \"Minimum remaining\" row (NU2, Forte_Cooldown.lua:1731, gate default OFF :1828). Live." })
-            s.NUM({ module = M, key = "MinRemaining", label = "Minimum remaining",
-                min = 0, max = 3600, step = 1,
-                tip = "Minimum remaining time cooldowns must have to be displayed in this cooldown timer instance (Forte_Cooldown.lua:1731, default 0 :1828). Behind its Enable box; live." })
-            s.CHK({ module = M, key = "MaxRemainingOn",
-                label = "Enable maximum remaining filter",
-                tip = "The checkbox of the source's \"Maximum remaining\" row (NU2, Forte_Cooldown.lua:1732, gate default OFF :1829). Live." })
-            s.NUM({ module = M, key = "MaxRemaining", label = "Maximum remaining",
-                min = 0, max = 3600, step = 1,
-                tip = "Maximum remaining time cooldowns must have to be displayed in this cooldown timer instance (Forte_Cooldown.lua:1732, default 3600 :1829). Behind its Enable box; live." })
-            s.STR({ module = M, key = "TimeTags", label = "Custom time tags",
-                maxLetters = 64,
-                tip = "Space-separated tag seconds (default 0 1 10 30 60 120 300 600). Tags rebuild live." })
-            s.NUM({ module = M, key = "IgnoreShort", label = "Ignore shorter than",
-                min = 0, max = 60, step = 0.01,
-                tip = "Cooldowns shorter than this are ignored (default 2.99 s). Engine.MIN_COOLDOWN, tracked set rebuilt live." })
-            -- EXPERIMENTAL (slice F-C, 2026-11-03; the H7 flag gains its row):
-            -- `Cooldown.Procs` is the one switch of
-            -- Forte_Cooldown/Core/Procs.lua, and this box writes it through
-            -- FX.Settings:Set -- the SAME store the Cooldown module's
-            -- `/fx status` line reports ("Procs: on/off, N watched").
-            -- Forte_Cooldown's own Procs:_WireSettings listener is what makes
-            -- the write live (this page has no hand in it: Forte_Cooldown must
-            -- work with Forte_Options uninstalled), and the first enable asks
-            -- FX.LoadAddOnOnDemand for the load-on-demand Forte_ItemProcs
-            -- data (docs/perf.md §4 fix 1), which is the whole reason the
-            -- default is OFF.
-            s.CHK({ module = M, key = "Procs",
-                label = "Item proc timers (experimental)",
-                tip = "EXPERIMENTAL, off by default. Puts an item or weapon proc's internal cooldown on the bar: when one of the proc's auras is SEEN on you, a window runs the data's ICD (docs/design-combat-procs.md P-A/P-B). The proc data add-on loads with this box, which is why it is off. Out of combat the read net sees the aura directly; IN-COMBAT proc detection is a LAUNCH-DAY PROBE - the client seals aura reads in combat, so the two seen-routes (the out-of-combat sweep, the UNIT_AURA events) are only proven on the live client (PLAN §11.1 Q3 ruling, docs/launch-day.md). Live: the change is applied the moment you tick it." })
+                tip = "Colour of the time text on icons. Only used when the custom colour box above is ticked." })
         end, {
             module = M,
-            keys = { "Warn", "Width", "Height", "IconSizeOn", "IconSize",
+            keys = { "Width", "Height", "IconSizeOn", "IconSize",
                 "BarAlpha", "BarAlphaMax",
-                "IconTime", "IconTextColorOn", "IconTextColor",
-                "Splash", "SplashOnCast", "SplashFactor", "MaxTime", "PowerScale",
-                "MinRangeOn", "MinRange", "MaxRangeOn", "MaxRange",
+                "IconTime", "IconTextColorOn", "IconTextColor" },
+            tip = "Bar and icon size, how see-through the icons are, and the icon text.",
+        })
+        b.Section("Ready effects", function(s)
+            -- Splash (:1723, default on :1811): the pulse at the bar's
+            -- origin (SpawnPulse via D:OnReady). The big movable window is
+            -- the Secondary Splash page (Forte_Cooldown/UI/Splash.lua).
+            s.CHK({ module = M, key = "Splash", label = "Pulse icon when ready",
+                tip = "Pulses the icon at the end of the bar when a cooldown is ready. For the big movable icon, see Secondary Splash." })
+            s.CHK({ module = M, key = "SplashOnCast", label = "Pulse icon when cast",
+                tip = "Also pulses the icon the moment you cast a spell and it goes on cooldown. Off by default. Needs the ready pulse above." })
+            s.NUM({ module = M, key = "SplashFactor", label = "Pulse size (x icon)",
+                min = 1, max = 20, step = 0.5,
+                tip = "How many times bigger than the icon the pulse grows at its peak. The default is 4." })
+            -- Warn (:1714, default on :1821): CastFailed marks a spell that
+            -- already has a slot on the bar (buffs and debuffs excluded).
+            s.CHK({ module = M, key = "Warn", label = "Highlight on failed cast",
+                tip = "When you try to cast a spell that is still on cooldown, its icon on the bar stands out." })
+        end, {
+            module = M,
+            keys = { "Splash", "SplashOnCast", "SplashFactor", "Warn" },
+            tip = "The pulse on the bar and the failed-cast highlight.",
+        })
+        b.Section("Scale", function(s)
+            s.NUM({ module = M, key = "MaxTime", label = "Max time on bar (sec)",
+                min = 5, max = 3600, step = 10,
+                tip = "The longest cooldown the bar shows to scale, in seconds. Longer cooldowns sit at the far end. The default is 300." })
+            s.NUM({ module = M, key = "PowerScale", label = "Scale curve (1 = even)",
+                min = 0.1, max = 1.0, step = 0.01,
+                tip = "Lower values make icons speed up more as they near ready. 1 moves them at an even pace. The default is 0.33." })
+            s.STR({ module = M, key = "TimeTags", label = "Custom time tags",
+                maxLetters = 64,
+                tip = "Seconds where the bar shows a time mark, separated by spaces. The default is 0 1 10 30 60 120 300 600." })
+        end, {
+            module = M,
+            keys = { "MaxTime", "PowerScale", "TimeTags" },
+            tip = "How cooldown time is spread along the bar and where the time marks go.",
+        })
+        b.Section("Filters", function(s)
+            -- Each source row is a value plus its [0] gate (Forte_Cooldown.lua
+            -- :1729-1732, gates OFF :1826-1829); the page has one row per
+            -- key, so the gate gets its own box.
+            s.CHK({ module = M, key = "MinRangeOn",
+                label = "Enable minimum duration filter",
+                tip = "Turns the minimum duration filter on." })
+            s.NUM({ module = M, key = "MinRange", label = "Minimum duration",
+                min = 0, max = 3600, step = 1,
+                tip = "Hide cooldowns whose full length is shorter than this many seconds. Needs its box ticked." })
+            s.CHK({ module = M, key = "MaxRangeOn",
+                label = "Enable maximum duration filter",
+                tip = "Turns the maximum duration filter on." })
+            s.NUM({ module = M, key = "MaxRange", label = "Maximum duration",
+                min = 0, max = 3600, step = 1,
+                tip = "Hide cooldowns whose full length is longer than this many seconds. Needs its box ticked." })
+            s.CHK({ module = M, key = "MinRemainingOn",
+                label = "Enable minimum remaining filter",
+                tip = "Turns the minimum remaining filter on." })
+            s.NUM({ module = M, key = "MinRemaining", label = "Minimum remaining",
+                min = 0, max = 3600, step = 1,
+                tip = "Hide cooldowns with less than this many seconds left. Needs its box ticked." })
+            s.CHK({ module = M, key = "MaxRemainingOn",
+                label = "Enable maximum remaining filter",
+                tip = "Turns the maximum remaining filter on." })
+            s.NUM({ module = M, key = "MaxRemaining", label = "Maximum remaining",
+                min = 0, max = 3600, step = 1,
+                tip = "Hide cooldowns with more than this many seconds left. Needs its box ticked." })
+            s.NUM({ module = M, key = "IgnoreShort", label = "Ignore shorter than",
+                min = 0, max = 60, step = 0.01,
+                tip = "Cooldowns shorter than this many seconds are not tracked. The default is 2.99." })
+            -- EXPERIMENTAL (slice F-C): `Cooldown.Procs` is the one switch of
+            -- Forte_Cooldown/Core/Procs.lua; its own listener makes the
+            -- write live, and the first enable loads Forte_ItemProcs.
+            s.CHK({ module = M, key = "Procs",
+                label = "Item proc timers (experimental)",
+                tip = "Experimental, off by default. Shows the internal cooldown of item and weapon procs on the bar. It can miss procs that happen in combat, and ticking it loads extra proc data." })
+        end, {
+            module = M,
+            keys = { "MinRangeOn", "MinRange", "MaxRangeOn", "MaxRange",
                 "MinRemainingOn", "MinRemaining", "MaxRemainingOn",
-                "MaxRemaining",
-                "TimeTags", "IgnoreShort", "Procs" },
-            tip = "The spell-on-cooldown warning, the power-scale timeline geometry (PLAN §3.5), the icon alpha range, the icon text, the splash icons, the time range filters and the experimental item proc timers.",
+                "MaxRemaining", "IgnoreShort", "Procs" },
+            tip = "Choose which cooldowns the bar shows, plus the experimental item proc timers.",
         })
         b.Section("Coloring", function(s)
             local rows = {
@@ -389,7 +395,7 @@ O:RegisterPage({
             }
             for _, row in ipairs(rows) do
                 s.COL({ module = M, key = row.key, label = row.label,
-                    tip = row.label .. " category colour (Forte_Cooldown.lua :1842-1855). Icons, segments and text retint live." })
+                    tip = row.label .. " cooldown colour. Icons, bar segments and text change right away." })
             end
         end, {
             module = M,
@@ -405,9 +411,9 @@ O:RegisterPage({
             -- The APPEARANCE block's third row (:1765), label verbatim
             -- FWL.BAR_TEXT "Bar text" (Forte_Core/Localization.lua:1019).
             s.COL({ module = M, key = "TextColor", label = "Bar text",
-                tip = "The time-tag text colour (\"Bar text\", Forte_Cooldown.lua:1765, default 1,1,1 a 0.20 :1838; the source's tag path SetTimeTags :1270). Re-tints the scale's tags live." })
+                tip = "Colour of the time marks on the bar. Changes apply right away." })
             s.CHK({ module = M, key = "Spark", label = "Show icon Glow",
-                tip = "Show a glow around the icons that matches the bar color (Forte_Cooldown.lua:1713, the NU2 row: the [0] gate drives the glow and Spark[1] = 1 is its alpha, :1820). The gate also picks the splash's centre crop versus the full texture (:1385). Shown/hidden live on the icons, the splashes and the ready pulses." })
+                tip = "Shows a glow around icons, splashes and ready pulses in the bar's colour." })
         end, {
             module = M, keys = { "BarColor", "BgColor", "TextColor",
                 "Spark" },

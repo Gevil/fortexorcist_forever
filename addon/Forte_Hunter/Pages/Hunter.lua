@@ -57,6 +57,9 @@ local DEFAULTS = {
     ShowAimSlice = true,
     ShowFlying = true,
     ShowRetry = true,
+    -- Stored with no page row: the latency strip is not drawn by any render
+    -- pass yet (only the setter writes the flag). The key stays in the
+    -- Shot Cycle section's reset list so the section recycle still clears it.
     ShowLatency = false,
     BaseSpeed = 0,
     -- Range light (gap row 6): opt-in, the WST default-off law.
@@ -137,12 +140,9 @@ function P.RegisterHunterPage()
             build = function(b)
                 ensureWiring()
                 b.Tips({
-                    "The swing bar fills while the ranged swing (Auto Shot) burns.",
-                    "Safe window first, then the red aim slice: stand still while it runs.",
-                    "The bar turns WHITE when the projectile left: move and cast freely.",
-                    "Yellow = a rejected Auto Shot start (0.5 s retry); red cast slice = a shot will clip.",
-                    "Drag the bar with Lock off; the position is saved per character.",
-                    "/fx lock and /fx unlock move this bar with the Cooldown bar.",
+                    "The swing bar fills while your ranged swing (Auto Shot) runs: the safe window first, then the red aim slice. Stand still while it runs.",
+                    "The bar turns WHITE when the shot has left: move and cast freely. Yellow marks a rejected Auto Shot start (a 0.5 s retry); the red cast slice means a shot will clip.",
+                    "Drag the bar with Lock off; the position is saved per character. /fx lock and /fx unlock move it with the Cooldown bar.",
                     "The recycle icon on a section restores that section's defaults.",
                 })
                 b.Section("Basics", function(s)
@@ -174,29 +174,26 @@ function P.RegisterHunterPage()
                         },
                         tip = "How close is the next Auto Shot, and how much room do I have to move? Safe window: the fill is the safe-to-move span shrinking toward the aim end - an empty left field IS the warning. One bar: the same cycle read as progress, the fill growing toward the aim end. Single fill: the plain cycle clock for a player who does not weave. Live." })
                     s.CHK({ module = M, key = "ShowAimWindow",
-                        label = "Aim window (right end, standing)",
+                        label = "Aim window band",
                         tip = "When must I stop moving? The right-end band that stands all cycle: the aiming window (0.5 s scaled by haste). The fill runs into it; the red slice inside it is the live windup - stand still while it drains. Live." })
                     s.CHK({ module = M, key = "ShowClipRegion",
-                        label = "Clip region (a cast started here clips the shot)",
+                        label = "Clip region",
                         tip = "Can I cast without clipping? Start Aimed Shot / Multi-Shot while the bar says it fits: with the shrinking bar, while the orange reaches PAST the dim mark; with the filling bars, while the fill is LEFT of the stripe at the right end. On the wrong side the cast delays your next Auto Shot. The mark is that shot's cast time, so a bar-spanning mark means this bow never fits a cast-time shot. Live." })
                     s.CHK({ module = M, key = "ShowWeaveLine",
-                        label = "Melee-weave line (room for a 1.5 s GCD before the shot)",
+                        label = "Melee-weave line",
                         tip = "Is there room to weave? Shrinking bar (Safe window): step in while the orange still reaches PAST the line. Filling bars (One bar / Single fill): while the fill is LEFT of the line. The line is the room for one 1.5 s global cooldown (Raptor Strike, Mongoose Bite, an instant shot) before the shot; the line off the bar means a hasted cycle has no room at all. Off by default: it is a melee-weave build tool. Live." })
                     s.CHK({ module = M, key = "EnableMeleeRail",
                         label = "Enable melee swing rail",
                         tip = "Is my main-hand swing up? Your main-hand swing, shown only in melee range - Raptor Strike resets it. A slim rail under the bar (under the range light when it is on): it is FULL for the last half-second of the swing, which is the moment to step in and land it, and it empties as the swing comes in (a Raptor Strike reset shortens that last half-second to the swing's own speed). Off by default. Live." })
                     s.CHK({ module = M, key = "ShowAimSlice",
-                        label = "Aim window (red slice)",
+                        label = "Red aim slice",
                         tip = "The red right-end slice: the stand-still aiming window (0.5 s scaled by haste). Moving during it loses the shot. Live." })
                     s.CHK({ module = M, key = "ShowFlying",
                         label = "Projectile left (white)",
-                        tip = "The bar turns white while the proven projectile is in flight: move/cast freely (spark pulse). Live." })
+                        tip = "The bar turns white while the shot is in flight: move and cast freely (the spark pulses). Live." })
                     s.CHK({ module = M, key = "ShowRetry",
-                        label = "Auto Shot retry penalty (yellow)",
-                        tip = "A rejected Auto Shot start costs 0.5 s (yellow slice + floor raise). Live." })
-                    s.CHK({ module = M, key = "ShowLatency",
-                        label = "Latency strip (needs launch probe)",
-                        tip = "The GetNetStats latency shape is a launch-day probe (survey Gap-12); the strip is inert until the probe lands. Stored." })
+                        label = "Auto Shot retry slice",
+                        tip = "The yellow slice: a rejected Auto Shot start costs 0.5 s. Live." })
                     s.NUM({ module = M, key = "BaseSpeed",
                         label = "Weapon base speed (0 = auto)", min = 0,
                         max = 8, step = 0.05,
@@ -235,9 +232,9 @@ function P.RegisterHunterPage()
                         },
                         tip = "Tells the signals apart by brightness and position instead of only red and orange. Every signal (the fill, the aim window, the clip mark, the cast interlock, the retry, the weave line, the white flight state, the melee rail) moves together. Live." })
                     s.COL({ module = M, key = "BarColor", label = "Colour",
-                        tip = "Aluminium bar fill (default the Cooldown Spell tint at full alpha). Applied live." })
+                        tip = "Colour of the bar fill (default: the Cooldown bar's Spell colour at full opacity). Applied live." })
                     s.COL({ module = M, key = "BgColor", label = "Background colour",
-                        tip = "Bar backdrop (default black a 0.50). Applied live." })
+                        tip = "Colour behind the bar (default black at 50% opacity). Applied live." })
                     s.COL({ module = M, key = "ReminderColor", label = "Reminder colour",
                         tip = "Aspect icon tint (default white). Applied live." })
                 end, {
@@ -263,15 +260,14 @@ function P.RegisterHunterPage()
                     s.NUM({ module = M, key = "OutOfCombatAlpha",
                         label = "Out-of-combat alpha", min = 0, max = 1,
                         step = 0.05,
-                        tip = "Bar alpha out of combat (default 1.0 = VISIBLE "
-                            .. "out of combat, the shipped shape: the WeaponSwingTimer "
-                            .. "in-combat-only law is NOT copied -- the bar hides "
-                            .. "itself while the swing cycle is idle, so an alpha of "
-                            .. "0.0 is the way to park it out of combat by hand). Live." })
+                        tip = "Bar alpha out of combat (default 1.0 = VISIBLE). "
+                            .. "The bar hides itself while the swing cycle is idle, "
+                            .. "so an alpha of 0.0 is the way to hide it out of "
+                            .. "combat by hand. Live." })
                 end, {
                     module = M,
                     keys = { "InCombatAlpha", "OutOfCombatAlpha" },
-                    tip = "The in/out-of-combat alpha pair (the combat gate is InCombatLockdown).",
+                    tip = "Bar transparency in and out of combat.",
                 })
             end,
         })

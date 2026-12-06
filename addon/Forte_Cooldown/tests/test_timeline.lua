@@ -39,6 +39,20 @@ local function slotOf(name)
     return Display._byName[name]
 end
 
+-- A5: icons in DIFFERENT lanes do not overlap on screen, so they no longer
+-- cross-fade; only SAME-lane icons group. Two icons that must still form an
+-- overlap group are therefore pushed into lane 3 by three fillers that sit
+-- just before them on the axis (they take lanes 0, 1 and 2). Returns the feed
+-- {Pile1, Pile2, Pile3, rows...}; the fillers end at `endAt`.
+local function withPile(endAt, rows)
+    local feed = {}
+    for i = 1, 3 do
+        feed[i] = { name = "Pile" .. i, start = 0, duration = 999, endTime = endAt }
+    end
+    for _, r in ipairs(rows) do feed[#feed + 1] = r end
+    return feed
+end
+
 -- ---------------------------------------------------------------- TimelineMath --
 
 test("TimelineMath.pos matches the power-scale formula", function()
@@ -506,10 +520,10 @@ test("Overlapping icons cross-fade over ~1 s per member", function()
     -- Two entries whose positions land well under a half-icon apart: one
     -- group, focus rotating with the visibility ramp (render loop :608-637).
     local now = 1000
-    local entries = {
+    local entries = withPile(now + 19.9, {
         { name = "Alpha", start = 0, duration = 999, endTime = now + 20.0 },
         { name = "Bravo", start = 0, duration = 999, endTime = now + 20.35 },
-    }
+    })
     local W, H, Max, Loga = S.Width, S.Height, S.Max, S.Loga
     local dx = math.abs(TM.pos(20.35, W, H, Max, Loga) - TM.pos(20.0, W, H, Max, Loga))
     assertTrue(dx < H * 0.5) -- genuinely more than a half-icon overlap
@@ -576,16 +590,18 @@ end)
 
 test("Overlap-group members share the group's segment left border", function()
     local now = 3000
-    Display:Update({
+    Display:Update(withPile(now + 19.9, {
         { name = "Alpha", start = 0, duration = 999, endTime = now + 20.0 },
         { name = "Bravo", start = 0, duration = 999, endTime = now + 20.35 },
-    }, now)
+    }), now)
     local a, b = slotOf("Alpha"), slotOf("Bravo")
-    -- First group: the left border is the bar's left edge for EVERY member
-    -- (the t8/t12 propagation, :560-570) -- Bravo's segment covers Alpha's.
-    near3(a._segL, 0)
-    near3(b._segL, 0)
-    near3(b._segVL, 0)
+    -- Same lane (3, behind the three fillers): one group. The left border
+    -- is the previous GROUP's first icon centre (Pile3, the t8/t12
+    -- propagation, :560-570) for EVERY member -- Bravo's segment covers Alpha's.
+    local pile3 = slotOf("Pile3")
+    near3(a._segL, pile3._mx + S.Height * 0.5)
+    near3(b._segL, a._segL)
+    near3(b._segVL, pile3._mv)
     assertTrue(b._segR > a._segR)
 end)
 
@@ -1189,13 +1205,13 @@ test("Cosmetics: TextColor re-tints the time tags (the \"Bar text\" row)", funct
     assertNotNil(tag, "the scale has tags to tint")
     local r, g, b, a = tag:GetTextColor()
     near3(r, 1); near3(g, 1); near3(b, 1)
-    near3(a, FX.Settings:Get("Cooldown", "TextColor")[4])  -- default a 0.20
+    near3(a, FX.Settings:Get("Cooldown", "TextColor")[4])  -- drawn alpha == the setting
     Settings:Set("Cooldown", "TextColor", { 0.25, 0.75, 0.50, 0.90 })
     r, g, b, a = tag:GetTextColor()
     near3(r, 0.25); near3(g, 0.75); near3(b, 0.50); near3(a, 0.90)
     Settings:Reset("Cooldown", "TextColor")
     r, g, b, a = tag:GetTextColor()
-    near3(r, 1); near3(b, 1); near3(a, 0.20)
+    near3(a, Settings:GetDefault("Cooldown", "TextColor")[4])  -- back to the registered default
 end)
 
 test("Cosmetics: the IconSize pair resizes the slots and pulses, not the axis", function()
@@ -1597,7 +1613,7 @@ test("n6: an unchanged overlap group costs no table.concat on the next pass", fu
     local now = 36000
     local a = { name = "SigA", start = 0, duration = 45, endTime = now + 40 }
     local b = { name = "SigB", start = 0, duration = 45, endTime = now + 41 }
-    local feed = { a, b }
+    local feed = withPile(now + 39.9, { a, b })
     Display:Update(feed, now)          -- binds + the first signature build
     assertNotNil(Display._xf["SigA|SigB"],
         "the two icons overlap into one cross-fade group")
@@ -1617,7 +1633,7 @@ test("n6: an unchanged overlap group costs no table.concat on the next pass", fu
     local c = { name = "SigC", start = 0, duration = 45, endTime = now + 41.5 }
     concats = 0
     table.concat = function(...) concats = concats + 1; return real(...) end
-    Display:Update({ a, b, c }, now)
+    Display:Update(withPile(now + 39.9, { a, b, c }), now)
     table.concat = real
     assertEquals(1, concats, "a changed membership rebuilds the signature once")
     assertNotNil(Display._xf["SigA|SigB|SigC"], "under a new key")
@@ -1625,7 +1641,7 @@ test("n6: an unchanged overlap group costs no table.concat on the next pass", fu
     -- Unchanged again: back to zero allocations.
     concats = 0
     table.concat = function(...) concats = concats + 1; return real(...) end
-    Display:Update({ a, b, c }, now)
+    Display:Update(withPile(now + 39.9, { a, b, c }), now)
     table.concat = real
     assertEquals(0, concats)
     Display:Update({}, now + 1)
@@ -1725,7 +1741,7 @@ test("CD-31: a failed cast of a cooling spell flashes that icon and steals the f
     local now = 41000
     local A = { name = "WarnA", start = 0, duration = 999, endTime = now + 20.0 }
     local B = { name = "WarnB", start = 0, duration = 999, endTime = now + 20.35 }
-    local feed = { A, B }
+    local feed = withPile(now + 19.9, { A, B })
     local W, H, Max, Loga = S.Width, S.Height, S.Max, S.Loga
     local dx = math.abs(TM.pos(20.35, W, H, Max, Loga) - TM.pos(20.0, W, H, Max, Loga))
     assertTrue(dx < H * 0.5, "the two icons share one cross-fade group")
@@ -2208,8 +2224,8 @@ function()
     near3(ax, axis); near3(bx, axis)
     assertTrue(math.abs(ax - bx) < 1e-3,
         "both icons keep the TRUE axis position (the lane never fakes time)")
-    near3(math.abs(by - ay), H * 0.75,
-        "one icon-width apart on the axis: the second steps 0.75H perpendicular")
+    near3(by - ay, H * 0.6,
+        "one icon-width apart on the axis: the second sits lane 1, 0.6 icon above")
 end)
 
 test("MT-10: the lane set resets per pass (the per-pass wipe), and an isolated icon rides lane 0",
@@ -2235,7 +2251,7 @@ function()
     -- not per-slot memory.
     Display:Update({ pair[2] }, now + 0.2)
     local _, _, _, _, by3 = slotOf("Lane B").frame:GetPoint()
-    assertTrue(math.abs(by3 - by2) >= H * 0.75 - 1e-3,
+    assertTrue(math.abs(by3 - by2) >= H * 0.6 - 1e-3,
         "the crowded offset steps back to the axis when the crowd leaves")
     Display:Update({}, now + 0.3)
 end)
@@ -2265,8 +2281,8 @@ function()
         if yoff < minOff then minOff = yoff end
     end
     local spread = maxOff - minOff
-    assertTrue(spread <= 3 * H * 0.75 + 1e-3,
-        "the whole cluster stays within LANE_MAX steps of the axis: "
-        .. spread .. " <= " .. (3 * H * 0.75))
+    assertTrue(spread <= 3 * H * 0.6 + 1e-3,
+        "the whole cluster stays within the lane range (-1..+2 steps): "
+        .. spread .. " <= " .. (3 * H * 0.6))
     Display:Update({}, now + 0.1)
 end)

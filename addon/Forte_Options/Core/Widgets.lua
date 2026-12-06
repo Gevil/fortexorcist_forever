@@ -45,6 +45,15 @@ W.C = {
     CHK_SZ = 14, SWATCH_SZ = 14, ICON_W = 12, ICON_GAP = 4,
     LABEL_INSET = 8, LABEL_COL_RATIO = 0.38, TIPS_INSET = 12,
     SECTION_H = 22, SECTION_PAD = 6,
+    -- Checkbox-first rows: the box sits CHK_X from the row's left edge, the
+    -- label starts CHK_GAP after it.
+    CHK_X = 2, CHK_GAP = 6,
+    -- Tips lines: the wrapped height is measured (GetStringHeight); when the
+    -- client answers nil/0 it is estimated from the text length. 5.5 px is
+    -- the average glyph advance of the 10 px option font (about 0.55 of the
+    -- font size, a slight over-estimate so a tip never overprints the row
+    -- below); 12 px is one wrapped line, TIPS_GAP the air kept under a tip.
+    TIPS_CHAR_W = 5.5, TIPS_LINE_H = 12, TIPS_GAP = 4,
     HEAD_H = 24,
     -- SEL (picker) popup: the original's dropdown is a plain-frame list
     -- (NewDropdown, Options.lua:1649-1684), one row per registered entry.
@@ -60,6 +69,7 @@ W.C = {
     GOLD_WHITE = { 1, 0.95, 0.75, 1 }, -- section collapse arrow
     GOLD_CHECK = { 1, 0.82, 0, 1 },    -- the checkbox's gold check mark
     WHITE = { 1, 1, 1, 1 },
+    DANGER_RED = { 1, 0.35, 0.35, 1 },  -- destructive button captions
     GREY = { 0.62, 0.62, 0.65, 1 },    -- path/info values, dim labels
     GREY_DARK = { 0.45, 0.45, 0.5, 1 },
     TIPS_YELLOW = { 1, 1, 0.3, 1 },
@@ -126,12 +136,15 @@ end
 function W.attachTip(obj, text, title)
     if not text then return end
     obj:SetScript("OnEnter", function(self)
+        -- A function tip is read when the pointer arrives (live values).
+        local body = text
+        if type(body) == "function" then body = body() end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if title then
             GameTooltip:SetText(title, 1, 1, 1)
-            GameTooltip:AddLine(text, nil, nil, nil, true)
+            GameTooltip:AddLine(body, nil, nil, nil, true)
         else
-            GameTooltip:SetText(text, 1, 1, 1, nil, true)
+            GameTooltip:SetText(body, 1, 1, 1, nil, true)
         end
         GameTooltip:Show()
     end)
@@ -163,8 +176,8 @@ end
 --- law, defect 3) get LABEL_COL_RATIO of the row; other rows get their
 --- label's measured text width, capped so the value/control and the
 --- recycle zone always keep their space.
-local function labelColumnFor(rowW, textW, ratio)
-    local cap = rowW - C.ICON_W - C.ICON_GAP - 8
+local function labelColumnFor(rowW, textW, ratio, extraInset)
+    local cap = rowW - C.ICON_W - C.ICON_GAP - 8 - (extraInset or 0)
     if cap < 24 then cap = 24 end
     if ratio then
         local w = rowW * C.LABEL_COL_RATIO
@@ -186,11 +199,12 @@ end
 --- A row label: LEFT-justified at LABEL_INSET (polish pass defect 1 - the
 --- GameFont* templates default GetJustifyH() to "CENTER", which is why
 --- every label rendered centred in its cell), clipped to its column.
-local function attachLabel(w, spec, colour)
+local function attachLabel(w, spec, colour, inset)
+    inset = inset or C.LABEL_INSET
     w.label = W.fontString(w.row, "GameFontHighlightSmall",
         spec.label or "", colour or C.GOLD)
     w.label:SetJustifyH("LEFT")
-    w.label:SetPoint("LEFT", w.row, "LEFT", C.LABEL_INSET, 0)
+    w.label:SetPoint("LEFT", w.row, "LEFT", inset, 0)
     clipOneLine(w.label)
     local rowW = w.row:GetWidth() or 0
     local textW = (w.label.GetUnboundedStringWidth
@@ -203,9 +217,9 @@ local function attachLabel(w, spec, colour)
         -- build, so rows built after the font loaded measure for real.
         ratio = C.LABEL_COL_RATIO
     end
-    w.labelWidth = labelColumnFor(rowW, textW, ratio)
+    w.labelWidth = labelColumnFor(rowW, textW, ratio, inset - C.LABEL_INSET)
     w.label:SetWidth(w.labelWidth)
-    w.labelCol = C.LABEL_INSET + w.labelWidth
+    w.labelCol = inset + w.labelWidth
 end
 
 --- Shared tail: the row's recycle icon. The icon is a real 12x12 Texture
@@ -289,11 +303,11 @@ local function setEnabled(w, enabled)
 end
 
 --- The common handle skeleton; the per-type builder fills obj/refresh.
-local function newWidget(parent, spec, width, labelColour)
+local function newWidget(parent, spec, width, labelColour, labelInset)
     local w = { spec = spec,
         row = makeRow(parent, width, spec and spec.name),
         labelColour = labelColour }
-    attachLabel(w, spec, labelColour)
+    attachLabel(w, spec, labelColour, labelInset)
     w.setEnabled = function(self, enabled) setEnabled(self, enabled) end
     return w
 end
@@ -317,11 +331,20 @@ local function controlWidth(w, declared)
 end
 
 -- ------------------------------------------------------------------ CHK --
+--- Checkbox row: [box][label ......][recycle]. The box is at the LEFT, the
+--- label follows it, and the click target is box + label.
 function W.CHK(parent, spec)
-    local w = newWidget(parent, spec, spec.width)
+    local labelX = C.CHK_X + C.CHK_SZ + C.CHK_GAP
+    local w = newWidget(parent, spec, spec.width, nil, labelX)
     local cb = CreateFrame("CheckButton", nil, w.row, "UICheckButtonTemplate")
-    anchorControl(w, cb, C.CHK_SZ)
     cb:SetSize(C.CHK_SZ, C.CHK_SZ)
+    cb:SetPoint("LEFT", w.row, "LEFT", C.CHK_X, 0)
+    w.obj = cb
+    -- The hit rectangle reaches over the label (negative right inset).
+    if cb.SetHitRectInsets then
+        pcall(cb.SetHitRectInsets, cb, 0,
+            -(labelX - C.CHK_X - C.CHK_SZ + (w.labelWidth or 0)), 0, 0)
+    end
 
     -- Polish pass defect 6: a dark 14x14 fill UNDER the native
     -- UI-CheckBox-Up box art, so the unchecked box reads as a bordered
@@ -463,23 +486,13 @@ function W.SLD(parent, spec)
 end
 
 -- ------------------------------------------------------------------ COL --
---- Colour row: [label][r g b a text][swatch][recycle]. The picker is the
+--- Colour row: [label][swatch][recycle]. The swatch is the whole display;
+--- the numbers ride the tooltip (`Current: r g b a`). The picker is the
 --- modern ColorPickerFrame (ChatConfigFrame's SetupColorPickerAndShow
 --- info-table idiom); swatchFunc fires live during picks and on Okay, so
 --- the setting tracks the wheel and the swatch preview updates live.
 function W.COL(parent, spec)
     local w = newWidget(parent, spec, spec.width)
-
-    local val = W.fontString(w.row, "GameFontHighlightSmall", "", C.GREY)
-    val:SetJustifyH("RIGHT")
-    val:SetPoint("RIGHT", w.row, "RIGHT", -(C.ICON_W + C.ICON_GAP + C.SWATCH_SZ + 8), 0)
-    -- The r g b a text lives in the value region (never over the label):
-    -- region width minus the swatch plate and its gap.
-    local freeW = valueRegionW(w.row:GetWidth() or 0, w.labelWidth or 0)
-        - (C.SWATCH_SZ + 6) - 6
-    if freeW > 40 then val:SetWidth(freeW) end
-    clipOneLine(val)
-    w.valueText = val
 
     local btn = CreateFrame("Button", nil, w.row)
     btn:SetSize(C.SWATCH_SZ + 6, C.SWATCH_SZ + 6)
@@ -490,11 +503,19 @@ function W.COL(parent, spec)
     sw:SetTexture("Interface\\AddOns\\Forte_Core\\Textures\\Aluminium")
     w.swatchTex = sw
 
+    --- The tooltip body: the row's own tip, then the live numbers.
+    local function currentTip()
+        local c = FX.Settings:Get(spec.module, spec.key) or { 1, 1, 1, 1 }
+        local numbers = string.format("Current: %.2f %.2f %.2f %.2f",
+            c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1)
+        if spec.tip then return spec.tip .. "\n" .. numbers end
+        return numbers
+    end
+    w.currentTip = currentTip
+
     w.refresh = function()
         local c = FX.Settings:Get(spec.module, spec.key) or { 1, 1, 1, 1 }
         sw:SetVertexColor(c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1)
-        val:SetText(string.format("%.2f %.2f %.2f %.2f",
-            c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1))
     end
 
     --- Read the picker and write the setting. Called from swatchFunc (live
@@ -517,7 +538,7 @@ function W.COL(parent, spec)
             cancelFunc = function() w.refresh() end,
         })
     end)
-    W.attachTip(btn, spec.tip, spec.label)
+    W.attachTip(btn, currentTip, spec.label)
     attachResetIcon(w, spec)
     w.refresh()
     w.swatchBtn = btn
@@ -812,7 +833,8 @@ function W.BTN(parent, spec)
         if on then
             btn:Enable()
             art:SetVertexColor(0.30, 0.33, 0.45, 0.95)
-            caption:SetTextColor(C.GOLD[1], C.GOLD[2], C.GOLD[3], C.GOLD[4])
+            local cc = spec.captionColour or C.GOLD
+            caption:SetTextColor(cc[1], cc[2], cc[3], cc[4])
         else
             btn:Disable()
             art:SetVertexColor(0.14, 0.15, 0.20, 0.85)
@@ -831,9 +853,23 @@ function W.BTN(parent, spec)
 end
 
 -- ------------------------------------------------------------------ TIPS --
+--- The height a wrapped tip needs at `width`: the measured string height
+--- when the client answers a positive number, else an estimate from the
+--- text length (C.TIPS_CHAR_W px per character, C.TIPS_LINE_H per line).
+--- Floor: one row; plus the TIPS_GAP of air under the text.
+function W.tipsHeight(body, text, width)
+    local h = body.GetStringHeight and body:GetStringHeight()
+    if type(h) ~= "number" or h <= 0 then
+        local perLine = math.max(1, math.floor(width / C.TIPS_CHAR_W))
+        local lines = math.max(1, math.ceil(#tostring(text or "") / perLine))
+        h = lines * C.TIPS_LINE_H
+    end
+    return math.max(C.ROW_H, h + C.TIPS_GAP)
+end
+
 --- One help line (polish pass defect 2): plain text, LEFT-justified at
 --- TIPS_INSET inside the section, white, no marker glyph, word-wrapped
---- to the line width.
+--- to the line width. The frame is as high as the wrapped text.
 function W.TIPS_LINE(parent, text, width)
     local line = CreateFrame("Frame", nil, parent)
     line:SetSize(width, C.ROW_H)
@@ -842,8 +878,10 @@ function W.TIPS_LINE(parent, text, width)
     body:SetPoint("TOPLEFT", line, "TOPLEFT", C.TIPS_INSET, 0)
     body:SetWordWrap(true)
     body:SetNonSpaceWrap(true)
-    body:SetWidth(width - 2 * C.TIPS_INSET)
+    local textW = width - 2 * C.TIPS_INSET
+    body:SetWidth(textW)
     line.body = body
+    line:SetHeight(W.tipsHeight(body, text, textW))
     return line
 end
 

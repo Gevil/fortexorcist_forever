@@ -238,6 +238,15 @@ def api_lint():
         print("[api]", line)
     if p.returncode: failures.append("api-lint")
 
+def ui_text_lint():
+    """Player-facing text must read like help text (UI/UX review 2026-12-06, A2)."""
+    for script in ("test_ui_text_lint.py", "ui_text_lint.py"):
+        p = subprocess.run(["python3", os.path.join(ROOT, "scripts", script)], capture_output=True, text=True)
+        out = (p.stdout + p.stderr).strip().splitlines()
+        for line in out[-8:]:
+            print("[ui-text]", line)
+        if p.returncode: failures.append("ui-text-lint " + script)
+
 
 # Data provenance (wave M3a, docs/research/data-diff-live-2026-11-07.md §9):
 # the generated spell data is only as trustworthy as its stamps. The 70790
@@ -338,7 +347,7 @@ def data_provenance():
           f"{'all stamped' if not any(f.startswith('provenance') for f in failures) else 'SEE ABOVE'})")
 
 if __name__ == "__main__":
-    run_tests(); lua_errors(); toc_pairs(); syntax(); api_lint(); data_provenance()
+    run_tests(); lua_errors(); toc_pairs(); syntax(); api_lint(); ui_text_lint(); data_provenance()
     if "--fast" not in sys.argv: generators()
     print("\nGATE:", "PASS" if not failures else "FAIL -> " + ", ".join(failures))
     sys.exit(1 if failures else 0)

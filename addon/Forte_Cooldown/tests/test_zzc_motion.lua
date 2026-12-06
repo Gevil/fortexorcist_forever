@@ -69,6 +69,17 @@ local function row(name, endTime, duration)
         endTime = endTime }
 end
 
+-- A5: icons in DIFFERENT lanes do not overlap on screen, so they do not
+-- cross-fade; only SAME-lane icons group. Rows that must still form an
+-- overlap group go behind three fillers at `endAt` (the fillers take lanes
+-- 0, 1 and 2, the rows then share lane 3). Returns {fillers..., rows...}.
+local function withPile(endAt, rows)
+    local feed = {}
+    for i = 1, 3 do feed[i] = row("MotionPile" .. i, endAt) end
+    for _, r in ipairs(rows) do feed[#feed + 1] = r end
+    return feed
+end
+
 local function clearBar(now)
     Display:Update({}, now)
     -- Retire any splash/pulse a previous leg left running (the full pass is
@@ -349,11 +360,12 @@ test("S4: a full pass between two frames does not move an icon along the axis; t
 function()
     enable()
     withClock(function()
-        local feed = {
+        local rows = {
             row("MotionG1", BASE + 30),
-            row("MotionG2", BASE + 30.4),           -- overlaps G1: one group
+            row("MotionG2", BASE + 30.4),           -- overlaps G1, same lane 3: one group
             row("MotionG3", BASE + 100),            -- its own group
         }
+        local feed = withPile(BASE + 29.9, rows)
         clock = BASE
         Display:Update(feed, BASE)
         local f, pump = pumpOf()
@@ -373,8 +385,10 @@ function()
         near(before.MotionG3.l, Display._byName["MotionG1"]._cx + S.Height * 0.5, 1e-9)
         near(before.MotionG3.vl,
             (Display._byName["MotionG1"]._cx + S.Height * 0.5) / S.Width, 1e-9)
-        near(before.MotionG1.l, 0, 1e-12)
-        near(before.MotionG2.l, 0, 1e-12)
+        -- G1/G2's left border is the previous group's first icon (Pile3).
+        local pile3 = Display._byName["MotionPile3"]
+        near(before.MotionG1.l, pile3._cx + S.Height * 0.5, 1e-9)
+        near(before.MotionG2.l, pile3._cx + S.Height * 0.5, 1e-9)
 
         -- The beat: a FULL pass at the same instant writes the same numbers.
         Display:Update(feed, clock)
@@ -388,7 +402,7 @@ function()
         end
         -- And the expectation is the formula itself, at that instant.
         for i, name in ipairs(names) do
-            local remaining = feed[i].endTime - clock
+            local remaining = rows[i].endTime - clock
             near(Display._byName[name]._cx,
                 TM.pos(remaining, S.Width, S.Height, S.Max, S.Loga), 1e-9)
         end
@@ -579,10 +593,10 @@ function()
         clock = BASE
         clearBar(BASE)
         -- Both rows parked at the right end: they overlap (one group), nothing travels.
-        local feed = {
+        local feed = withPile(BASE + S.Max + 999, {
             row("MotionXA", BASE + S.Max + 1000, S.Max + 1000),
             row("MotionXB", BASE + S.Max + 1001, S.Max + 1001),
-        }
+        })
         Display:Update(feed, BASE)                   -- bind: the fade-in starts
         Display:Update(feed, BASE + 5)               -- fade-in long over; focus state caught up
         local f, pump = pumpOf()

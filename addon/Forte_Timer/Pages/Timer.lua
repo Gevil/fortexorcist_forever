@@ -151,163 +151,142 @@ local DEFAULTS = {
 -- build when a live-claiming key has none. Keys whose law is not wired say
 -- "Not wired yet (stored)" (the General page's FrameSnap/ShowTooltips
 -- honesty, Pages/General.lua:10-12).
+-- Provenance of the numbers behind these tips (kept out of the UI text):
+-- Label/Max/Space/Spacing/LabelHeight/Outwands/Flip/Blink/FadeTime/IconOffset
+-- mirror the original's rows in Forte_Timer.lua (:3148-3149, :3182-3199,
+-- :3241-3244, :3315-3345, :3371-3417); the compressed scale is its MaxTime
+-- rule (:2164-2169); the group label rides the raid mark (:2351-2364).
 FX.Timer.Pages.WIDGET_TIPS = {
-    Enable = "Show the stack. Off hides it live.",
-    Lock = "Lock the stack against dragging (moves with /fx lock|unlock and "
-        .. "Global Frame Lock).",
-    Label = "The target name above each group's box. Off moves the raid mark "
-        .. "onto the bars (Forte_Timer.lua:2351-2364). Applied live.",
-    ShowTargetNames = "Label the rows with the target's name; off labels "
-        .. "them with the spell name. Applied live.",
+    Enable = "Show the spell timers. Off hides them at once.",
+    Lock = "Stops the bars from being dragged. Also set by /fx lock, "
+        .. "/fx unlock and Global Frame Lock.",
+    Label = "Show the target's name above each group of bars. Off puts the "
+        .. "raid mark on the bars instead. Applies at once.",
+    ShowTargetNames = "Name each bar after its target; off names it after "
+        .. "the spell. Applies at once.",
     ShowSelf = "Off hides every row that is on you (your own buffs and "
         .. "self-only windows such as Rapid Fire or Berserking); rows on "
         .. "enemies and other players stay.",
     ExcludeSpells = "Spells that never get a timer. Type spell names "
-        .. "separated by commas, in any case; English or your client's "
-        .. "language (empty entries and repeats are ignored). The rows keep "
-        .. "running in the background, so removing a name shows its timer "
+        .. "separated by commas, e.g. Rapid Fire, Berserking. Capitals do "
+        .. "not matter, and English or your client's language both work "
+        .. "(empty entries and repeats are ignored). Excluded timers keep "
+        .. "running in the background, so removing a name shows its bar "
         .. "again with the right time left. Also /fx timer exclude <spell>, "
-        .. "/fx timer include <spell> and /fx timer excluded. Applied live.",
+        .. "/fx timer include <spell> and /fx timer excluded. Applies at once.",
     HideLongerThanOn = "Never show a timer whose TOTAL length is longer than "
-        .. "the number below: a 90 s buff stays hidden for its whole life, "
-        .. "however little of it is left. Not the same as 'Hide until the "
-        .. "last 30 s' below, which only holds a long timer back until its "
-        .. "REMAINING time is short. Off by default. Applied live.",
-    HideLongerThan = "Seconds, 5 to 3600 (default 60). Compared with a "
-        .. "timer's total length, not the time left; a timer exactly this "
-        .. "long still shows. Used while 'Hide timers longer than' is ticked. "
-        .. "Applied live.",
-    HideLonger = "Hide until the last 30 s: a timer with 30 s or more LEFT "
-        .. "fades out after the 'visible for' time and comes back once less "
-        .. "than 30 s remain (the source's HideLonger gate; the 30 s is "
-        .. "fixed). Unlike 'Hide timers longer than', which never shows long "
-        .. "timers at all. Off by default. Applied live.",
-    HideTime = "How long a timer that 'Hide until the last 30 s' is holding "
-        .. "back stays visible after it appears, before it fades out "
-        .. "(default 2 s). Applied live.",
-    ShowSpellNames = "Label the rows with the spell name instead of the "
-        .. "target (the source's own spell mode, :2391). Applied live.",
-    ShowID = "Prefix the label with #<id> (the source's ShowID, "
-        .. ":2517-2521). Applied live.",
-    Width = "Row width in px (default 250). The bar is Width - Height - 1 "
-        .. "because the icon sits OUTSIDE it. Resizes live.",
-    Height = "Row height in px (default 14) -- also the icon size, the row "
-        .. "x-inset and the group padding. Resizes live.",
-    Space = "Space between the rows inside a group (default 2, :3364). "
-        .. "Applied live.",
-    Spacing = "Space between two groups (default 2, :3345). Applied live.",
-    Max = "Rows drawn while the row cap is on (the Classic default 15, "
-        .. ":3315 -- the value half of the source's one `Max = {[0]=false,15}` "
-        .. "row). Long rows are always sorted last, so the cap drops only "
-        .. "dead ones (:3449-3452). Applied live.",
-    MaxOn = "The `[0]` gate of the source's `Max = {[0]=false,15}` row "
-        .. "(:3315): with it off every row of the stack is drawn. The Classic "
-        .. "build ships it OFF. Applied live.",
-    LabelHeight = "The height of the unit labels between the bars (the "
-        .. "'Unit label height' row :3242, default 18 :3344): the strip the "
-        .. "group header rides inside, so it reserves the room above the "
-        .. "group's topmost bar. Resizes live.",
-    Outwands = "Highest timers outwards (:3148, default true :3333): the "
-        .. "longest remaining times ride furthest from the anchor, so the "
-        .. "rows that expire soonest sit nearest it. Applied live.",
-    Flip = "Flip bar direction (:3149, default false :3332): the fill grows "
-        .. "from the RIGHT and shrinks from the LEFT, and the spark (:2536-"
-        .. "2540) and the tick marks (:1797/:1806) mirror with it. Applied "
-        .. "live.",
-    Scale = "Frame scale of this panel (drives the anchor live, "
-        .. "Module:SetScale). Applied live.",
-    Alpha = "Frame alpha of this panel (drives the anchor live, "
-        .. "Module:SetAlphaValue). Applied live.",
-    MaxDisplayTime = "The compressed scale: a row whose total is longer than "
-        .. "this fills proportionally (taller rows fill slower -- the source's "
-        .. "own MaxTime rule, :2164-2169). Default 30. Applied live.",
-    NormalAlpha = "Alpha of the rows that are not the target's (default "
-        .. "0.50, :3366). Applied live.",
-    BarBackgroundAlpha = "Alpha of the row background behind the bar "
-        .. "(default 0.30). Applied live.",
-    EnableSpark = "The leading-edge spark on the bar and the icon "
-        .. "(Forte_Timer.lua:1712). Applied live.",
-    EnableBackdrop = "The per-target box (Background/Border, edge 3, "
-        .. ":3414-3417) is the Classic law and always drawn in v1. Not wired "
-        .. "yet (stored).",
-    SmartSpace = "The time column is as wide as the widest time text in the "
-        .. "group, so the names centre (Forte_Timer.lua:2489-2510). Applied "
-        .. "live.",
-    IconStacks = "Print the stack count on the icon's corner (:1696-1698, "
-        .. "the IconStacks gate :2467). Applied live.",
-    ShowStacks = "Suffix the label with (n) (:2517-2523); off drops the "
-        .. "suffix. Applied live.",
-    ShowTicks = "Mark the data's tick schedule on the bar (:1613-1627). "
-        .. "DISPLAY ONLY -- real tick detection is log-only and the log is "
-        .. "closed. Applied live.",
-    TicksNext = "Next Tick only (:3182, default true :3404): of the schedule "
-        .. "ShowTicks marks, draw the ONE that fires next -- the step at the "
-        .. "fill's live edge (the source's `TicksNext` branch, :1775-1791) -- "
-        .. "instead of every remaining step. Applied live.",
-    FadeTime = "Standard fade delay (:3193, default 1 :3339), the source's "
-        .. "'ghost time': a row rides its full visibility this long past the "
-        .. "end of its window, then the fade-out ramp runs (the "
-        .. "`Alpha(removeAt + FadeTime, t)` law, :2166). Applied live.",
-    Blink = "Blink expiring bars (:3195, the `[0]` of `Blink = {[0]=true,3}` "
-        .. ":3335 -- the Classic build ships it ON): the rows' backgrounds "
-        .. "pulse as their window runs out (:1562-1569). The source has no "
-        .. "about-to-expire COLOUR -- the pulse is its expiry cue. Applied "
-        .. "live.",
-    BlinkTime = "Blink expiring bars, the seconds half of the same row "
-        .. "(:3335, 3): a row starts its pulse with this much of its window "
-        .. "left. Applied live.",
-    ShowTooltips = "The hover tooltip law (:1730-1759, C_TooltipInfo + "
-        .. "C_Tooltip on hover) has no panel tooltip yet -- the frozen path "
-        .. "of design §5.5. Not wired yet (stored).",
-    AltTimeFormat = "Print mm:ss once the remaining time passes a minute "
-        .. "(the source's AltTimeFormat, :2476). Applied live.",
-    AnnounceExpiry = "The source's expire-message channel (:1049-1056): "
-        .. "print a chat line when a row's window ends; rows born while off "
-        .. "stay silent. The source ships its announce pages dimmed, so this "
-        .. "defaults off. Applied live.",
-    ExpandUpwards = "Ticked (the default) the stack grows upward from the "
-        .. "first bar's position; unticked it grows downward from it, the "
-        .. "first bar staying exactly where you placed the panel and later "
-        .. "bars appearing below it (:3321). Applied live.",
-    ColourNormal = "The row TEXT colour -- the source's NormalColor (:3396: "
-        .. "the time text :1856, the group label :2073, the names :2528), "
-        .. "de-saturated over a bright fill. Applied live.",
-    ColourExpiry = "The source has no colour band for the last seconds -- "
-        .. "the expiry cue is the Blink alpha pulse (:1562-1569) and the "
-        .. "past-the-end colour is the Expired colour below. Not wired yet "
-        .. "(stored).",
-    ColourFlash = "The flash band -- a failed row, the `Fail` colour "
-        .. "(:3375) over the FailTime seconds (:3338, 2). Applied live.",
-    ColourExpired = "A row past its end, the grey of `ExpiredColor` (:3371) "
-        .. "-- the source's Expired row (:1560-1561), off by default behind "
-        .. "the gate below. Applied live.",
-    ExpiredColor = "Expired (:3197, the `[0]` gate of `ExpiredColor = "
-        .. "{[0]=false,0.5,0.5,0.5,1}` :3371): OFF by the Classic default, a "
-        .. "row past its end keeps its category colour; ON, it takes the "
-        .. "expired colour above. Applied live.",
-    BarColorSelf = "The source colours bars PER CATEGORY (ColorVal "
-        .. ":1524-1573); a per-caster bar law is the open phase question "
-        .. "(design §3.6). Not wired yet (stored).",
-    BarColorTarget = "The source colours bars PER CATEGORY (ColorVal "
-        .. ":1524-1573); a per-caster bar law is the open phase question "
-        .. "(design §3.6). Not wired yet (stored).",
-    BarColorFocus = "The source colours bars PER CATEGORY (ColorVal "
-        .. ":1524-1573); a per-caster bar law is the open phase question "
-        .. "(design §3.6). Not wired yet (stored).",
-    BarColorPet = "The source colours bars PER CATEGORY (ColorVal "
-        .. ":1524-1573); a per-caster bar law is the open phase question "
-        .. "(design §3.6). Not wired yet (stored).",
-    BarColorEnemy = "The source colours bars PER CATEGORY (ColorVal "
-        .. ":1524-1573); a per-caster bar law is the open phase question "
-        .. "(design §3.6). Not wired yet (stored).",
-    IconOffset = "The row x-inset inside the group box (default 18 = Height "
-        .. "+ 1 + 3, :2322). Applied live.",
-    OffsetSelf = "Extra x-offset of your own rows, added to the row x-inset "
-        .. "(the port's own knob; the source has the one shared inset law "
-        .. ":2322). Applied live.",
-    OffsetTarget = "Extra x-offset of your target's rows, added to the row "
-        .. "x-inset (the port's own knob; the source has the one shared inset "
-        .. "law :2322). Applied live.",
+        .. "'Length limit (s)': a 90 s buff stays hidden for its whole life, "
+        .. "however little of it is left. Not the same as 'Hide until nearly "
+        .. "expired' below, which only holds a long timer back until its "
+        .. "REMAINING time is short. Off by default. Applies at once.",
+    HideLongerThan = "The length limit in seconds, 5 to 3600 (default 60). "
+        .. "Compared with a timer's total length, not the time left; a timer "
+        .. "exactly this long still shows. Used while 'Hide timers longer "
+        .. "than' is ticked. Applies at once.",
+    HideLonger = "Hides a timer while 30 s or more are LEFT on it. It shows "
+        .. "for the time set in 'Held-back timers show for (s)', fades out, "
+        .. "and comes back once less than 30 s remain. The 30 s is fixed. "
+        .. "Unlike 'Hide timers longer than', which never shows long timers "
+        .. "at all. Off by default. Applies at once.",
+    HideTime = "How long a timer held back by 'Hide until nearly expired' "
+        .. "stays visible after it appears, before it fades out (default "
+        .. "2 s). Applies at once.",
+    ShowSpellNames = "Name each bar after the spell instead of the target. "
+        .. "Applies at once.",
+    ShowID = "Put the unit's number, as #<number>, in front of each name. "
+        .. "Applies at once.",
+    Width = "Row width in px (default 250). The bar itself is Width - Height "
+        .. "- 1 wide, because the icon sits outside it. Applies at once.",
+    Height = "Row height in px (default 14). It is also the icon size and "
+        .. "sets the left inset and the group padding. Applies at once.",
+    Space = "Gap between the bars inside one group, in px (default 2). "
+        .. "Applies at once.",
+    Spacing = "Gap between two groups of bars, in px (default 2). Applies at "
+        .. "once.",
+    Max = "How many bars are drawn while 'Limit rows shown' is ticked "
+        .. "(default 15). Applies at once.",
+    MaxOn = "Turns on the row limit below. Off draws every bar. Applies at "
+        .. "once.",
+    LabelHeight = "Height in px of the name strip above each group of bars "
+        .. "(default 18). Applies at once.",
+    Outwands = "The longest remaining times sit furthest from the anchor, so "
+        .. "the timers that expire soonest are nearest it. Applies at once.",
+    Flip = "Flips the fill: it grows from the RIGHT and shrinks from the "
+        .. "LEFT, and the spark and tick marks flip with it. Applies at once.",
+    Scale = "Size of the whole spell timer panel. Applies at once.",
+    Alpha = "Transparency of the whole spell timer panel. Applies at once.",
+    MaxDisplayTime = "A timer whose total length is longer than this fills "
+        .. "its bar proportionally, so long timers move slowly (default 30). "
+        .. "Applies at once.",
+    NormalAlpha = "Transparency of the bars that are not on your target "
+        .. "(default 0.50). Applies at once.",
+    BarBackgroundAlpha = "Transparency of the background behind each bar "
+        .. "(default 0.30). Applies at once.",
+    EnableSpark = "The bright spark on the leading edge of the bar and the "
+        .. "icon. Applies at once.",
+    EnableBackdrop = "The box around each target is always drawn, so this "
+        .. "box does nothing yet. Not wired yet (saved only).",
+    SmartSpace = "Makes the time column as wide as the widest time in the "
+        .. "group, so the names stay centred. Applies at once.",
+    IconStacks = "Show the stack count in the icon's corner. Applies at once.",
+    ShowStacks = "Add the stack count in brackets, (n), to the name; off "
+        .. "drops it. Applies at once.",
+    ShowTicks = "Mark the spell's tick times on the bar. The marks come from "
+        .. "the spell's known tick schedule, not from watching ticks land. "
+        .. "Applies at once.",
+    TicksNext = "Show only the next tick mark instead of every remaining "
+        .. "one. Applies at once.",
+    FadeTime = "How long a bar stays fully visible after its timer ends, "
+        .. "before it fades out (default 1 s). Applies at once.",
+    Blink = "The bars' backgrounds pulse as their timer runs out. The pulse "
+        .. "is the only cue for the last seconds; there is no separate "
+        .. "colour for them. Applies at once.",
+    BlinkTime = "How many seconds are left when the pulse starts. Applies at "
+        .. "once.",
+    ShowTooltips = "Hovering a bar shows no tooltip yet, so this box does "
+        .. "nothing yet. Not wired yet (saved only).",
+    AltTimeFormat = "Show times as m:ss once more than a minute is left. "
+        .. "Applies at once.",
+    AnnounceExpiry = "Print a chat line when a timer ends. Timers that "
+        .. "started while this was off stay silent. Off by default. Applies "
+        .. "at once.",
+    ExpandUpwards = "Ticked (the default), the stack grows upward from the "
+        .. "first bar's position. Unticked, it grows downward from it. The "
+        .. "first bar stays exactly where you placed the panel. Applies at "
+        .. "once.",
+    ColourNormal = "Colour of the text on the bars: times, group labels and "
+        .. "names. Applies at once.",
+    ColourExpiry = "The last seconds have no colour of their own; the bar "
+        .. "pulses instead (see Blink), and a finished bar uses the Expired "
+        .. "colour below. Not wired yet (saved only).",
+    ColourFlash = "Colour of the flash on a failed cast, shown for 2 "
+        .. "seconds. Applies at once.",
+    ColourExpired = "Colour of a bar whose timer has ended (grey by "
+        .. "default). Used only while 'Tint expired rows' is ticked. Applies "
+        .. "at once.",
+    ExpiredColor = "Off (the default): a finished bar keeps its normal "
+        .. "colour. On: it takes the expired colour above. Applies at once.",
+    BarColorSelf = "Bars are coloured by kind of timer, not by who cast "
+        .. "them. A colour per caster is not built yet. Not wired yet "
+        .. "(saved only).",
+    BarColorTarget = "Bars are coloured by kind of timer, not by who cast "
+        .. "them. A colour per caster is not built yet. Not wired yet "
+        .. "(saved only).",
+    BarColorFocus = "Bars are coloured by kind of timer, not by who cast "
+        .. "them. A colour per caster is not built yet. Not wired yet "
+        .. "(saved only).",
+    BarColorPet = "Bars are coloured by kind of timer, not by who cast "
+        .. "them. A colour per caster is not built yet. Not wired yet "
+        .. "(saved only).",
+    BarColorEnemy = "Bars are coloured by kind of timer, not by who cast "
+        .. "them. A colour per caster is not built yet. Not wired yet "
+        .. "(saved only).",
+    IconOffset = "Distance of the bars from the group box's left edge, in "
+        .. "px (default 18). Applies at once.",
+    OffsetSelf = "Extra px added to the distance above for your own bars. "
+        .. "Applies at once.",
+    OffsetTarget = "Extra px added to the distance above for your target's "
+        .. "bars. Applies at once.",
 }
 local TIPS = FX.Timer.Pages.WIDGET_TIPS
 
@@ -356,12 +335,10 @@ function P.RegisterTimerPage()
             build = function(b)
                 ensureWiring()
                 b.Tips({
-                    "Each bar predicts one of YOUR spells on one unit, from the cast; a confirmed cast refreshes it.",
-                    "The bar ends at the spell's natural end -- a buff reapplied early just restarts the countdown (v1 is one row per spell+unit).",
-                    "Out of combat the real aura data fixes any bar that drifted; in combat the data is sealed and every bar is a prediction.",
-                    "The rows are labelled PREDICTED: a bar whose buff the addon has not seen land carries a notch at its right end.",
-                    "Drag a bar with Lock off; the position is saved per character.",
-                    "/fx lock and /fx unlock move this stack with the Cooldown and Hunter bars.",
+                    "Each bar counts down one of YOUR spells on one target. Out of combat the real buff data corrects the bar; in combat every bar is a prediction, marked by a small notch at its right end until the buff is seen.",
+                    "A buff reapplied early just restarts the countdown: there is one bar per spell and target.",
+                    "Drag the bars with Lock off; the position is saved per character.",
+                    "/fx lock and /fx unlock move this stack together with the Cooldown and Hunter bars.",
                 })
                 b.Section("Basics", function(s)
                     s.CHK({ module = M, key = "Enable",
@@ -403,30 +380,30 @@ function P.RegisterTimerPage()
                         label = "Hide timers longer than",
                         tip = TIPS.HideLongerThanOn })
                     s.NUM({ module = M, key = "HideLongerThan",
-                        label = "Longer than (seconds)",
+                        label = "Length limit (s)",
                         min = 5, max = 3600, step = 1,
                         tip = TIPS.HideLongerThan })
                     s.CHK({ module = M, key = "HideLonger",
-                        label = "Hide until the last 30 s",
+                        label = "Hide until nearly expired",
                         tip = TIPS.HideLonger })
                     s.NUM({ module = M, key = "HideTime",
-                        label = "Held back timers visible for (s)",
+                        label = "Held-back timers show for (s)",
                         min = 0.5, max = 30, step = 0.5,
                         tip = TIPS.HideTime })
                 end, {
                     module = M,
                     keys = { "ExcludeSpells", "HideLongerThanOn",
                         "HideLongerThan", "HideLonger", "HideTime" },
-                    tip = "Timers you do not want drawn: named spells, long timers, or long timers held back until their last seconds.",
+                    tip = "Timers you do not want drawn: named spells, long timers, or long timers held back until nearly expired.",
                 })
                 b.Section("Frame Sizing", function(s)
                     s.NUM({ module = M, key = "Width", label = "Width",
                         min = 120, max = 640, step = 1, tip = TIPS.Width })
                     s.NUM({ module = M, key = "Height", label = "Height",
                         min = 8, max = 40, step = 1, tip = TIPS.Height })
-                    s.NUM({ module = M, key = "Space", label = "Space",
+                    s.NUM({ module = M, key = "Space", label = "Gap between bars",
                         min = 0, max = 12, step = 1, tip = TIPS.Space })
-                    s.NUM({ module = M, key = "Spacing", label = "Spacing",
+                    s.NUM({ module = M, key = "Spacing", label = "Gap between groups",
                         min = 0, max = 12, step = 1, tip = TIPS.Spacing })
                     -- The source's SIZING rows (:3241-3244): the unit label
                     -- height, then the `NU2` row "Maximum shown" -- its gate
@@ -449,7 +426,7 @@ function P.RegisterTimerPage()
                     module = M,
                     keys = { "Width", "Height", "Space", "Spacing",
                         "LabelHeight", "MaxOn", "Max", "Scale", "Alpha" },
-                    tip = "Sizes of the stack. The recycle icon restores the Classic defaults.",
+                    tip = "Sizes of the stack. The recycle icon restores the defaults.",
                 })
                 b.Section("Display Rules", function(s)
                     s.NUM({ module = M, key = "MaxDisplayTime",
@@ -499,7 +476,7 @@ function P.RegisterTimerPage()
                         "TicksNext",
                         "ShowTooltips", "AltTimeFormat", "AnnounceExpiry",
                         "ExpandUpwards" },
-                    tip = "The display law of the stack.",
+                    tip = "How the bars look and what they show: transparency, stack counts, tick marks, time format and growth direction.",
                 })
                 -- The source's FADING subcategory (:3192-3199), in its order
                 -- and with its labels: the fade delay, then the Blink pair.
@@ -515,7 +492,7 @@ function P.RegisterTimerPage()
                 end, {
                     module = M,
                     keys = { "FadeTime", "Blink", "BlinkTime" },
-                    tip = "How a row leaves: the ghost time, the fade ramp and the Blink pulse (:1557-1569).",
+                    tip = "How a bar leaves: the fade delay and the pulse before it ends.",
                 })
                 b.Section("Coloring", function(s)
                     s.COL({ module = M, key = "ColourNormal",
@@ -548,7 +525,7 @@ function P.RegisterTimerPage()
                         "ColourExpired", "ExpiredColor",
                         "BarColorSelf", "BarColorTarget",
                         "BarColorFocus", "BarColorPet", "BarColorEnemy" },
-                    tip = "The colour law (docs/design-spell-timer.md §3.6).",
+                    tip = "Text, flash, finished-bar and per-kind bar colours.",
                 })
                 b.Section("Position", function(s)
                     s.NUM({ module = M, key = "IconOffset",

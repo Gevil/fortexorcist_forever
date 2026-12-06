@@ -198,9 +198,8 @@ function T:Start()
     if self:InCombat() then
         self.stats.refusals = self.stats.refusals + 1
         self.reason = "combat"
-        FX.Print("Test Mode: NOT started - you are in combat. Synthetic rows "
-            .. "would mix into the live frames and into the launch-day probes;"
-            .. " run /fx test out of combat.")
+        FX.Print("Test Mode did not start because you are in combat. "
+            .. "Run /fx test again after the fight.")
         return false, "combat"
     end
     self.active = true
@@ -211,11 +210,12 @@ function T:Start()
     local filled = eachFeeder(callFill)
     self.stats.filled = self.stats.filled + filled
     FX.Print(string.format(
-        "Test Mode: ON - %d synthetic row%s over %d feeder%s (%d live row%s "
-        .. "cleared). Real feeds are paused; /fx test again, a combat start, "
-        .. "or a logout scrubs everything.",
-        filled, (filled == 1) and "" or "s", cleared, (cleared == 1) and ""
-        or "s", #self.feeders, (#self.feeders == 1) and "" or "s"))
+        "Test Mode: ON - %d demo row%s on %d bar%s (%d real row%s "
+        .. "cleared). Real updates are paused. Type /fx test again, start a "
+        .. "fight, or log out to clear the demo.",
+        filled, (filled == 1) and "" or "s", #self.feeders,
+        (#self.feeders == 1) and "" or "s", cleared, (cleared == 1) and ""
+        or "s"))
     return true, "on"
 end
 
@@ -236,7 +236,7 @@ function T:Stop(why)
         -- leave-world pass).
         return true, "logout"
     end
-    FX.Print(string.format("Test Mode: OFF (%s) - %d synthetic row%s scrubbed.",
+    FX.Print(string.format("Test Mode: OFF (%s) - %d demo row%s removed.",
         tostring(why or "stopped"), n, (n == 1) and "" or "s"))
     return true, why or "off"
 end
@@ -315,7 +315,7 @@ function T:Slash(input)
     local arg = ((input or ""):match("^(%S+)") or ""):lower()
     if arg == "status" then
         FX.Print(string.format(
-            "Test Mode: %s | %d synthetic row%s over %d feeder%s",
+            "Test Mode: %s | %d demo row%s over %d feeder%s",
             tostring(self.reason), self:Count(),
             (self:Count() == 1) and "" or "s", #self.feeders,
             (#self.feeders == 1) and "" or "s"))

@@ -74,6 +74,42 @@ local function tagLabel(value)
 end
 TM.tagLabel = tagLabel
 
+--- The PLAYER-FACING scale label: the same value rule as `tagLabel` (strictly
+--- above 60 reads in minutes, so 60 is still seconds) plus its unit: "1s",
+--- "30s", "60s", "2m", "5m". Zero carries no unit ("0").
+function TM.tagText(value)
+    if value > 60 then
+        return tagLabel(value) .. "m"
+    end
+    if value == 0 then return "0" end
+    return tagLabel(value) .. "s"
+end
+
+--- The label overlap rule. `list` is ordered along the axis (item.x = the
+--- label CENTRE on the axis, item.text = what is drawn); each item gets
+--- `keep` = true/false in place. An item is kept when its near edge is at
+--- least `gap` px past the far edge of the LAST KEPT item, so the origin end
+--- wins and a label that would touch its neighbour is dropped. The extent of
+--- a label along the axis is `#text * charW`, or `fixed` for every label when
+--- given (a vertical bar stacks the text, so one line height applies).
+--- Pure arithmetic, allocates nothing; returns the number kept.
+function TM.tagsFit(list, charW, gap, fixed)
+    local edge = -math.huge
+    local kept = 0
+    for i = 1, #list do
+        local item = list[i]
+        local half = (fixed or (#item.text * charW)) * 0.5
+        if item.x - half >= edge + gap then
+            item.keep = true
+            edge = item.x + half
+            kept = kept + 1
+        else
+            item.keep = false
+        end
+    end
+    return kept
+end
+
 --- The custom time-tag list for `customTags` (a "0 1 10 30 60 120 300 600"
 --- string, FW.InstanceDefault.Cooldown.CustomTags[1] :1840): parses every
 --- whole number, drops tags >= Max (the original's `if v < s.Max ... else
@@ -99,6 +135,9 @@ function TM.tags(customTags, W, H, Max, Loga)
     return out
 end
 
+-- TM.group's per-lane chain scratch (indices 0..3), reused every call.
+local laneCur, laneCentre = {}, {}
+
 --- Overlap grouping over entries already ordered left-to-right by their
 --- `.x` (icon left x) -- the Engine's Sorted order (endTime ascending) is
 --- exactly this order since pos() is monotonic in t. Two adjacent entries
@@ -107,6 +146,11 @@ end
 --- `s9 > t10` -- "more than half an icon overlap"). Entries with x = nil
 --- (hidden) are skipped. Returns groups: each group is a list of the entry
 --- tables, in input order.
+---
+--- Lanes (A5): an entry may carry `.lane` (0..3, nil = 0). Icons in
+--- DIFFERENT lanes do not overlap on screen, so only icons of the SAME lane
+--- chain into a group: the overlap test compares an entry with the previous
+--- entry OF ITS LANE. Groups stay ordered by their first member's position.
 ---
 --- `out` (optional) is a CALLER-OWNED scratch table: the groups list and
 --- every group sub-list are reused from it, the pass allocates NOTHING.
@@ -133,14 +177,21 @@ function TM.group(sortedEntries, H, out)
     else
         groups, nested, pool = {}, nil, 0
     end
-    local cur
-    local prevCentre
+    -- Per-lane chain state (module-scope scratch, nothing allocated): the
+    -- group each lane is currently extending and its last centre. An entry
+    -- without a lane rides lane 0, so the lane-free shape is the one chain
+    -- it always was.
+    for l = 0, 3 do laneCur[l], laneCentre[l] = nil, nil end
     local n = 0
     for i = 1, #sortedEntries do
         local e = sortedEntries[i]
         if e.x then
+            local lane = e.lane or 0
             local centre = e.x + H * 0.5
+            local prevCentre = laneCentre[lane]
+            local cur
             if prevCentre and prevCentre > e.x then
+                cur = laneCur[lane]
                 cur[#cur + 1] = e
             else
                 n = n + 1
@@ -155,9 +206,11 @@ function TM.group(sortedEntries, H, out)
                 end
                 cur[1] = e
                 groups[n] = cur
+                laneCur[lane] = cur
             end
-            prevCentre = centre
+            laneCentre[lane] = centre
         end
     end
+    for l = 0, 3 do laneCur[l] = nil end
     return groups
 end

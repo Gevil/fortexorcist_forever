@@ -212,6 +212,13 @@ end
 
 function P.Active() return P.Bind() end
 function P.IsShared(name) return name == profilesRoot().shared end
+--- What a profile is called on screen: the account-wide profile's key is
+--- its name ("ForteXorcist"), the tab and the page say what it is.
+P.SHARED_DISPLAY = "Account-wide"
+function P.DisplayName(name)
+    if P.IsShared(name) then return P.SHARED_DISPLAY end
+    return name
+end
 function P.IsPerCharacter() return profilesRoot().perCharacter and true or false end
 function P.Self() return selfName() end
 

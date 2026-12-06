@@ -156,13 +156,11 @@ O:RegisterPage({
             s.CHK({
                 module = M, key = "RightClickOptions",
                 label = "Right-click headers for options",
-                tip = "Right-click a module frame header to open its options."
-                    .. " Applied live on the Forte Cooldowns bar, the Spell"
-                    .. " Timer panel, the Hunter swing bar and the four"
-                    .. " Warlock plates: every frame with the release seam"
-                    .. " gates its right-button release on this box (a"
-                    .. " release that followed a drag is dropped; a locked"
-                    .. " frame opens its page like any other).",
+                tip = "Right-click a module frame's header to open its options."
+                    .. " Works on the Forte Cooldowns bar, the Spell Timer"
+                    .. " panel, the Hunter swing bar and the four Warlock"
+                    .. " plates. A click that ends a drag is ignored, and a"
+                    .. " locked frame still opens its page. Applies at once.",
             })
             s.NUM({
                 module = M, key = "FrameAlpha",
@@ -197,14 +195,14 @@ O:RegisterPage({
                 label = "Bar Font",
                 fontPreview = true,
                 items = BAR_FONTS,
-                tip = "Font used by module bars (URW Gothic Book 11, PLAN §3.5). The list is the fonts this add-on vendors. Writes the value, re-validates it with the client and re-applies it live: the Cooldown bar, the Hunter swing text and the Warlock plates follow.",
+                tip = "Font used by the module bars (URW Gothic Book, size 11). The list is the fonts that ship with this add-on. Applies at once: the Cooldown bar, the Hunter swing text and the Warlock plates follow.",
             })
             s.SEL({
                 module = M, key = "BarTexture",
                 label = "Bar Texture",
                 preview = "texture",
                 items = BAR_TEXTURES,
-                tip = "Fill texture used by module bars (vendored Aluminium, the shipped default). The list is the original's own bar textures (Forte_Core.lua:644-668), the vendored ones. Writes the value; the bar fill, its segments and a fresh build apply live.",
+                tip = "Fill texture used by the module bars (default Aluminium). The list is the bar textures that ship with this add-on. Applies at once to the bar fill and its segments.",
             })
         end, {
             module = M,

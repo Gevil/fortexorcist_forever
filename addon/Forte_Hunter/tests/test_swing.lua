@@ -793,15 +793,15 @@ test("the Hunter page builds in the options window", function()
     for i, sec in ipairs(page.sections) do counts[i] = #sec.widgets end
     assertEquals(0, counts[1])      -- Some Tips is text lines
     assertEquals(4, counts[2])      -- Enable, Lock, ShowTime, EnableReminder
-    assertEquals(10, counts[3])     -- BarMode + the four slice-γ rows + the
-                                    -- four v2 Show* keys + BaseSpeed
-                                    -- (ShowSafeWindow's CHK rode here)
+    assertEquals(9, counts[3])      -- BarMode + the four slice-γ rows + three
+                                    -- v2 Show* keys (the inert latency row
+                                    -- is not shown) + BaseSpeed
     assertEquals(3, counts[4])      -- Width, Height, ReminderSize
     assertEquals(4, counts[5])      -- SwingPalette (K4B), BarColor, BgColor,
                                     -- ReminderColor
     assertEquals(1, counts[6])      -- ShowRangeLight
     assertEquals(2, counts[7])      -- InCombatAlpha, OutOfCombatAlpha
-    assertEquals(7, #page.sections[1].lines)
+    assertEquals(4, #page.sections[1].lines)
     assertNotNil(FX.Options.header)
     assertNotNil(FX.Options.header.bar)
     FX.Options:Close()
@@ -847,21 +847,14 @@ test("the Hunter page's tips tell the truth about their keys", function()
     local inCombat = tips["InCombatAlpha"]
     assertContains(inCombat, "1.0")
 
-    -- m5: the latency strip has no render consumer -- the state field its
-    -- setter writes is read by nobody in the bar (UI/Swing.lua), which is the
-    -- Gap-12 launch-probe law, not a live feature. The tip says "inert", the
-    -- label says "needs launch probe", and NEITHER may claim "Live" while no
-    -- render path reads it.
-    local lat = tips["ShowLatency"]
-    assertNotNil(lat, "the ShowLatency row is on the page")
-    assertContains(lat, "inert")
-    assertContains(labels["ShowLatency"], "launch probe")
+    -- m5: the latency strip has no render consumer (the state field its
+    -- setter writes is read by nobody in the bar), so the page shows no
+    -- row for it: nothing on the page may promise a strip that is not drawn.
+    assertNil(tips["ShowLatency"], "the inert latency row is not on the page")
+    assertNil(labels["ShowLatency"])
     local function claimsLive(text)
         return text:find("Live", 1, true) ~= nil
     end
-    assertFalse(claimsLive(lat), "the latency tip claims a live strip")
-    assertFalse(claimsLive(labels["ShowLatency"]),
-        "the latency label claims a live strip")
     -- And the claim the sibling rows DO make: the alpha pair is applied at
     -- the frame (UI/Swing.lua's _ApplyCombatAlpha leg).
     assertContains(inCombat, "Live")
@@ -919,12 +912,9 @@ function()
         assertNotNil(spec, "the " .. key .. " row is on the page")
         return spec.label
     end
-    assertEquals("Aim window (right end, standing)", label("ShowAimWindow"))
-    assertEquals("Clip region (a cast started here clips the shot)",
-        label("ShowClipRegion"))
-    assertEquals(
-        "Melee-weave line (room for a 1.5 s GCD before the shot)",
-        label("ShowWeaveLine"))
+    assertEquals("Aim window band", label("ShowAimWindow"))
+    assertEquals("Clip region", label("ShowClipRegion"))
+    assertEquals("Melee-weave line", label("ShowWeaveLine"))
     assertEquals("Enable melee swing rail", label("EnableMeleeRail"))
 
     -- Every new tip names the rotation question it answers (the §7.0

@@ -69,44 +69,23 @@ P.DEFAULTS[M] = {
 P.WIDGET_TIPS = P.WIDGET_TIPS or {}
 local TIPS = {}
 P.WIDGET_TIPS[M] = TIPS
-TIPS.ReadyEnable = "Print the self message when one of your cooldowns pops "
-    .. "ready (the Cooldown module's ready pop). Applied live."
-TIPS.ReadyChat = "The line goes to your default chat frame in the colour "
-    .. "below -- the original's Self Messages shape (Localization.lua:279, "
-    .. "Forte_Core.lua:559). This is THE ready chat line: Forte_Cooldown's "
-    .. "pop prints nothing at all (E1, review 4: the source's pop loop "
-    .. "prints nothing; its 'is ready in' trio is the bar-icon click "
-    .. "readout, Forte_Core.lua:2188 + Forte_Cooldown.lua:911,1128), so tick "
-    .. "this for a ready chat line and leave it off for silence. Applied "
-    .. "live."
-TIPS.ReadyColor = "The chat-line colour (default the original's ReadyColor "
-    .. "{1,1,0}, Forte_Soulstone.lua:651). The row is the source's THREE-slot "
-    .. "shape: the chat frame takes r, g, b (the Camelot AddMessage's 4th "
-    .. "slot is a line id, not an alpha, Core/Channel.lua:18-23) and the "
-    .. "on-screen banner owns its own fade. Applied live."
-TIPS.ReadyText = "The line's template; %%s is the spell (the original's "
-    .. "CooldownLeft shape, Forte_Core.lua:2527). Applied live."
-TIPS.ReadyBanner = "NEW: also flash a centred on-screen banner. The original "
-    .. "has no on-screen self message (Core/Channel.lua) -- opt-in. Applied "
-    .. "live."
-TIPS.ReadySeconds = "NEW: how long the on-screen banner stays (the original "
-    .. "chat line has no duration -- chat does not expire). Applied live."
-TIPS.ExpireEnable = "NEW opt-in: message when a Spell Timer row's window "
-    .. "ENDS. The original has no per-expiry message (its warning is the "
-    .. "fade rows on the Party/Raid page) -- default off. Applied live."
-TIPS.ExpireChat = "The line goes to your default chat frame in the colour "
-    .. "below. Applied live."
-TIPS.ExpireColor = "The chat-line colour (default the original's "
-    .. "SoulstoneMsgColor {1,0,1}, Forte_Soulstone.lua:672). The row is the "
-    .. "source's THREE-slot shape: the chat frame takes r, g, b (the Camelot "
-    .. "AddMessage's 4th slot is a line id, not an alpha, Core/Channel.lua:"
-    .. "18-23) and the on-screen banner owns its own fade. Applied live."
-TIPS.ExpireText = "Template; the first %%s is the spell, the second the "
-    .. "target (the original's TimeLeft, Forte_Core.lua:2525). Applied live."
-TIPS.ExpireNoTargetText = "The no-target twin (the original's "
-    .. "TimeLeftNoTarg, Forte_Core.lua:2526). Applied live."
-TIPS.ExpireBanner = "NEW: also flash a centred on-screen banner. Applied live."
-TIPS.ExpireSeconds = "NEW: the banner's on-screen seconds. Applied live."
+TIPS.ReadyEnable = "Show a message when one of your cooldowns is ready."
+TIPS.ReadyChat = "Print the message in your chat window. It is off by "
+    .. "default, so you see nothing until you tick it."
+TIPS.ReadyColor = "The colour of the chat line."
+TIPS.ReadyText = "The message text. %%s is replaced by the spell name."
+TIPS.ReadyBanner = "Also flash the message in the middle of the screen."
+TIPS.ReadySeconds = "How long the on-screen banner stays up."
+TIPS.ExpireEnable = "Show a message when a timer runs out. Off until you "
+    .. "tick it."
+TIPS.ExpireChat = "Print the message in your chat window."
+TIPS.ExpireColor = "The colour of the chat line."
+TIPS.ExpireText = "The message text. The first %%s is the spell, the "
+    .. "second the target."
+TIPS.ExpireNoTargetText = "The message text used when the timer has no "
+    .. "target. %%s is the spell."
+TIPS.ExpireBanner = "Also flash the message in the middle of the screen."
+TIPS.ExpireSeconds = "How long the on-screen banner stays up."
 
 function P.RegisterSelfMsgPage()
     local O = FX.Options
@@ -120,10 +99,10 @@ function P.RegisterSelfMsgPage()
             colour = O.C.BLUE,
             build = function(b)
                 b.Tips({
-                    "Self messages are for YOU: they print in your default chat frame (the original's own law) and may flash a centred on-screen banner (new here).",
-                    "A cooldown-ready pop and a Spell Timer expiry each have their own switch, colour, text and banner duration.",
-                    "A chat line does not expire; the banner's duration row is the NEW on-screen half.",
-                    "Party/raid traffic lives on the Party/Raid Messages page -- this page never sends anything to anyone else.",
+                    "Self messages are only for you. They print in your chat window and can also flash on screen.",
+                    "A cooldown getting ready and a timer running out each have their own switch, colour and text.",
+                    "The banner stays on screen for the seconds you set. Chat lines just scroll away.",
+                    "Messages to your party or raid are on the Party/Raid page.",
                 })
                 b.Section("Cooldown Ready", function(s)
                     s.CHK({ module = M, key = "ReadyEnable",
@@ -136,7 +115,7 @@ function P.RegisterSelfMsgPage()
                     s.STR({ module = M, key = "ReadyText",
                         label = "Text", tip = TIPS.ReadyText })
                     s.CHK({ module = M, key = "ReadyBanner",
-                        label = "On-screen banner (new)",
+                        label = "On-screen banner",
                         tip = TIPS.ReadyBanner })
                     s.NUM({ module = M, key = "ReadySeconds",
                         label = "Banner seconds", min = 0.5, max = 10,
@@ -161,7 +140,7 @@ function P.RegisterSelfMsgPage()
                         label = "Text (no target)",
                         tip = TIPS.ExpireNoTargetText })
                     s.CHK({ module = M, key = "ExpireBanner",
-                        label = "On-screen banner (new)",
+                        label = "On-screen banner",
                         tip = TIPS.ExpireBanner })
                     s.NUM({ module = M, key = "ExpireSeconds",
                         label = "Banner seconds", min = 0.5, max = 10,
