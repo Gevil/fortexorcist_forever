@@ -12,6 +12,12 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## [1.0.9] - 2026-12-06
+
+- **Spell Timer: the pile of identical full-length "Trueshot Aura" bars is fixed for real** (1.0.7 only covered one shape of it). When another hunter's Trueshot Aura sat beside your own, the game could list one with no end time, or of a different length, ahead of yours. The Timer took that for your buff being re-applied, replaced the bar with a zero-length one (a full bar with no time), and the faded old bar then did the same again on every check, adding one more bar each time. Now an aura with no end time never rewrites a timed bar, a bar that was already replaced can't be replaced again, and a bar the game has already confirmed ignores a shorter same-named aura from the by-name lookup (the full list still decides). In combat the Timer reads no auras at all, so this appears once combat ends.
+
+---
+
 ## [1.0.8] - 2026-12-05
 
 Macro re-presses no longer double a bar; game data to build 71309.
