@@ -309,6 +309,126 @@ test("a self row without a plain fact total still refreshes", function()
     end)
 end)
 
+-- --------------------------- 2026-12-06: the pile that survived 1.0.7 --------
+-- The owner still saw identical full-length "Trueshot Aura" bars after 1.0.7.
+-- Reproduced on uiforever through the REAL readers: a PERMANENT sibling (no
+-- expiry, `expirationTime = 0`) or a sibling of ANOTHER total, listed before
+-- the timed one, made the refresh arm mint a row with total 0 (a full bar,
+-- no time text -- the screenshot) and the fading husk then re-refreshed on
+-- every sweep: one more row per sweep. The tests start from a PREDICTED cast
+-- row, as in the game (you cast the aura, then the sweep meets the siblings).
+
+local function castRow()
+    local row = Rows:InsertFromCast(NAME, "none", TOTAL, BASE, BASE, 1, "SelfBuff")
+    assertNotNil(row)
+    assertTrue(row.predicted, "a cast row is a prediction until a fact confirms it")
+    return row
+end
+
+local function permanent(rig)
+    rig.auras[#rig.auras + 1] = { name = NAME, spellId = 20906, duration = 0,
+        expirationTime = 0, applications = 0 }
+end
+
+test("permanent siblings, any order, never pile up rows or make a zero-length bar",
+function()
+    local shapes = {
+        function(rig) permanent(rig) rig.sibling(1500) end,               -- permanent FIRST
+        function(rig) rig.sibling(1500) permanent(rig) end,
+        function(rig) permanent(rig) permanent(rig) permanent(rig) end,   -- only permanent
+        function(rig) permanent(rig) rig.sibling(1500) permanent(rig) end,
+    }
+    for n, build in ipairs(shapes) do
+        withRig(function(rig)
+            castRow()
+            build(rig)
+            local seen = sweepAndCount(rig, 14, 1)
+            local row = Rows:Find(NAME, "none")
+            assertNotNil(row, "shape " .. n .. " lost its row")
+            assertEquals(Laws.NORMAL, row.state, "shape " .. n)
+            assertTrue(row.total > 0, "shape " .. n .. ": a zero-length bar "
+                .. "(total " .. tostring(row.total) .. "); " .. table.concat(seen, " "))
+        end)
+    end
+end)
+
+test("siblings of DIFFERENT totals (1800 / 3600) keep one row across sweeps",
+function()
+    withRig(function(rig)
+        castRow()
+        rig.sibling(1500, 1800) rig.sibling(3000, 3600) rig.sibling(900, 1800)
+        sweepAndCount(rig, 14, 1)
+        assertEquals(1, rig.countLive())
+    end)
+end)
+
+test("a row already replaced by a refresh never replaces itself again", function()
+    withRig(function(rig)
+        local old = Rows:InsertFromAura(NAME, "none", BASE + 1800, TOTAL, 0,
+            "player", nil, BASE)
+        assertEquals("refresh", Rows:OnAuraFact(old, BASE + 1500, 1500, 0, BASE,
+            "player"))
+        assertEquals(Laws.REMOVE, old.state)
+        assertEquals(2, rig.countAll(), "the fading husk + the fresh row")
+        for i = 1, 8 do
+            assertEquals("kept", Rows:OnAuraFact(old, BASE + 1500, 1500, 0,
+                BASE + i, "player"), "husk read " .. i)
+        end
+        assertEquals(2, rig.countAll(), "the husk spawned nothing")
+        -- a target row's husk, too (the law is not self-row only)
+        local spell = "Serpent Sting"
+        local dot = Rows:InsertFromAura(spell, "Vile Poacher", BASE + 15, 15, 0,
+            "target", nil, BASE)
+        assertEquals("refresh", Rows:OnAuraFact(dot, BASE + 8, 15, 0, BASE, "target"))
+        assertEquals("kept", Rows:OnAuraFact(dot, BASE + 8, 15, 0, BASE + 1, "target"))
+        assertEquals(2, rig.countAll(spell))
+    end)
+end)
+
+test("a permanent fact never rewrites a timed row (self or target)", function()
+    withRig(function(rig)
+        local row = Rows:InsertFromAura(NAME, "none", BASE + 1800, TOTAL, 0,
+            "player", nil, BASE)
+        assertEquals("kept", Rows:OnAuraFact(row, 0, nil, 0, BASE, "player"))
+        assertEquals("kept", Rows:OnAuraFact(row, 0, 0, 0, BASE + 1, "player"))
+        near(row.expireAt, BASE + 1800)
+        assertEquals(TOTAL, row.total)
+        assertEquals(Laws.NORMAL, row.state)
+        assertEquals(1, rig.countAll())
+        local spell = "Serpent Sting"
+        local dot = Rows:InsertFromAura(spell, "Vile Poacher", BASE + 15, 15, 0,
+            "target", nil, BASE)
+        assertEquals("kept", Rows:OnAuraFact(dot, 0, nil, 0, BASE, "target"))
+        assertEquals(1, rig.countAll(spell))
+    end)
+end)
+
+test("the by-name leg: a CONFIRMED self row ignores a shorter sibling, a PREDICTED one is corrected",
+function()
+    withRig(function(rig)
+        -- confirmed by an earlier aura read: the by-name sibling (10 min, a
+        -- different total) is one voice of many and moves nothing.
+        local row = Rows:InsertFromAura(NAME, "none", BASE + 1800, TOTAL, 0,
+            "player", nil, BASE)
+        rig.sibling(600, 600)
+        Reconcile:SweepUnit("player", "HELPFUL", BASE + 1)
+        assertEquals(1, rig.countAll())
+        assertEquals(Laws.NORMAL, row.state)
+        near(row.expireAt, BASE + 1800)
+    end)
+    withRig(function(rig)
+        -- still a prediction: its first fact corrects it, as before 1.0.8
+        -- (a prediction that was simply too long, Rapid Fire 15 s vs 10 s).
+        local row = castRow()
+        rig.sibling(600, 600)
+        Reconcile:SweepUnit("player", "HELPFUL", BASE + 1)
+        assertEquals(Laws.REMOVE, row.state, "the over-long prediction is replaced")
+        assertEquals(2, rig.countAll(), "husk + the corrected row")
+        -- (the rig stamps the sibling's expiry from ITS clock, BASE + 600)
+        near(Rows:Find(NAME, "none").expireAt, BASE + 600)
+    end)
+end)
+
 -- -------------------------------------------------------------- owned rows --
 
 test("an owned row (hawks, totems) is still skipped by the unit sweep", function()

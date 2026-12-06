@@ -230,6 +230,21 @@ function Reconcile:SweepRow(row, token, filter, now)
             self.counts.learned = self.counts.learned + 1
         end
     end
+    -- THE BY-NAME LEG IS ONE VOICE OF MANY (owner report 2026-12-06). With
+    -- several same-named auras on the player the by-name read answers ONE of
+    -- them (in the client's order), so a fact SHORTER than a self row that an
+    -- aura read has already confirmed is a sibling's window, not the buff
+    -- ending early. The bulk leg sees the whole list and collapses it to the
+    -- effective window, so refreshes of a confirmed self row belong to it.
+    -- Before this, the by-name leg and the bulk leg disagreed on every sweep
+    -- (1800 s vs 3600 s siblings, or a permanent one) and the row was
+    -- re-created each time. A still-PREDICTED row is not confirmed yet: its
+    -- first fact corrects the prediction exactly as before.
+    if row.targetKey == "none" and row.predicted == false
+        and Laws.ReconcileVerdict(expire, row.expireAt) == "refresh" then
+        self.counts.kept = self.counts.kept + 1
+        return "kept"
+    end
     local verdict = r:OnAuraFact(row, expire, total, stacks, now,
         row.unitToken or token, row.raidMark,
         -- The confirming read's identity, so Rows can gate a removal on the

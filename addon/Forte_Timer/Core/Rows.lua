@@ -595,6 +595,31 @@ function Rows:OnAuraFact(row, factExpire, factTotal, stacks, now,
         if type(unitToken) == "string" then row.unitToken = unitToken end
         return "extend", delta
     end
+    if verdict == "refresh" then
+        -- THE SUPERSEDED-ROW LAW (owner report 2026-12-06: the 1.0.7 sibling
+        -- guard did not stop the identical full-length "Trueshot Aura" bars;
+        -- reproduced on uiforever through the real readers). A refresh fades
+        -- the old row (`Fade(.., REMOVE)`, below) and hands its (spell, target)
+        -- key to a fresh one, but the old row stays in the array for its fade
+        -- window, and `Reconcile:SweepUnit` feeds EVERY row with
+        -- `state <= REMOVE` to the sweep: the fading husk read the same fact
+        -- again, took the refresh arm again and spawned ANOTHER fresh row --
+        -- one more per sweep, a growing pile. A row that no longer owns its
+        -- key has already been replaced; it must never replace itself again.
+        if self:Find(row.name, row.targetKey) ~= row then
+            return "kept", delta
+        end
+        -- THE PERMANENT-FACT LAW. `0` is the catalog's spelling of an aura
+        -- with no end (Reconcile:ReadFact): a window-less fact carries no
+        -- expiry to refresh TO. Fed to the refresh arm it looked like "much
+        -- shorter than the row" and minted a row with `total = max(0, 0 -
+        -- now) = 0` -- a full bar with no time text, which is exactly what the
+        -- owner's screenshot shows. Another hunter's aura can be listed with
+        -- no expiry beside your own timed one; the timed row keeps its window.
+        if factExpire == 0 and row.expireAt ~= 0 then
+            return "kept", delta
+        end
+    end
     -- THE SIBLING-INSTANCE LAW (owner bug report 2026-12-05: four identical
     -- full bars "Trueshot Aura"). With several friendly casters the player
     -- wears several auras of ONE name, one per source, each with its own
