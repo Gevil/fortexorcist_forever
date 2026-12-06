@@ -12,7 +12,7 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
-## Unreleased
+## [1.1.0] - 2026-12-06
 
 A readability and usability pass over the settings window, the bars and the chat commands.
 
