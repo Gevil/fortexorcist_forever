@@ -12,6 +12,17 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## [1.1.1] - 2026-12-06
+
+Follow-up polish to 1.1.0.
+
+- **Spell Timer:** the small target-name header above each group of bars stays readable (white, outlined) even when its group is faded.
+- **Settings:** dropdown rows (Frame level, Bar mode, Bar font, Bar texture, Colour palette) now look clickable: a button-style plate with a small "v" arrow.
+- **Cooldown bar:** the "Forte Cooldowns" caption (shown while the bar is unlocked) hides while icons are spread into lanes so it doesn't sit on them; lanes flip to the other side when the bar is dragged near the top, bottom or a side of the screen so icons stay on screen.
+- **`/fx status`** starts with a two-line summary (modules running, errors recorded, whether reading cooldowns and auras is normal or limited in combat); the full report follows unchanged.
+
+---
+
 ## [1.1.0] - 2026-12-06
 
 A readability and usability pass over the settings window, the bars and the chat commands.
