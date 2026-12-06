@@ -1291,7 +1291,26 @@ function D:BindRow(link, r, g, o, s, now, barOffset, usewidth, down)
         if last == nil or now < last or now - last >= 1 then
             row._iconTry = now
             local reg = FX.Timer.Registry and FX.Timer.Registry.entries[row.name]
-            local found = FX.Compat.SpellIcon(row.name, reg and reg.dataId)
+            local iconName, dataId = row.name, reg and reg.dataId
+            if not reg then
+                -- Owner report 2026-12-06 (Summon Hawk missing its icon): a
+                -- class tracker's SLOT row is named `<spell> <slot>` (the hawks:
+                -- `Summon Hawk 1`, `Summon Hawk 2`), which is no spell, so no
+                -- lookup could ever answer. The icon is the base spell's.
+                local base = row.name:match("^(.+) %d+$")
+                if base then
+                    iconName = base
+                    local breg = FX.Timer.Registry and FX.Timer.Registry.entries[base]
+                    dataId = breg and breg.dataId
+                    if not dataId and FX.Data then
+                        for _, key in ipairs({ "HunterByName" }) do
+                            local t = FX.Data[key]
+                            if t and t[base] then dataId = t[base] break end
+                        end
+                    end
+                end
+            end
+            local found = FX.Compat.SpellIcon(iconName, dataId)
             if found then
                 row._iconTex = found
                 tex = found

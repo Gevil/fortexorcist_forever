@@ -140,6 +140,21 @@ test("an unanswered row shows the question mark and retries once per second", fu
     end)
 end)
 
+test("a hawk slot row (`Summon Hawk 2`) takes the base spell's icon", function()
+    -- Owner report 2026-12-06: the Summon Hawk rows are named `<spell> <slot>`,
+    -- which is no spell, so the icon stayed a question mark / empty.
+    scenario({ ["Summon Hawk"] = 5003 }, {}, function(at, calls, base)
+        local row = Rows:InsertFromCast("Summon Hawk 2", "none", 18, base - 0.75,
+            base - 0.75, 1, "SelfBuff")
+        assertNotNil(row)
+        M:Draw()
+        local r = slotOf(row)
+        assertNotNil(r)
+        assertEquals(5003, r.icon._tex:GetTexture())
+        assertEquals(5003, row._iconTex)
+    end)
+end)
+
 test("a raising or secret answer falls through and the draw never raises", function()
     local id = ID
     scenario({ [ENTRY] = { raise = true }, [id] = SECRET },
