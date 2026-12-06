@@ -22,6 +22,10 @@ end
 
 local function slotOf(name) return Display._byName[name] end
 
+--- One lane step, from the one formula the add-on states: the drawn icon
+--- size plus the lane gap (a laned icon clears the icon of the lane below).
+local function laneStep(iconSize) return iconSize + Display.LANE_GAP end
+
 local function row(name, endTime)
     return { name = name, start = 0, duration = 999, endTime = endTime }
 end
@@ -195,7 +199,7 @@ function()
     Display:Init()
     local now = 61000
     local H = S.Height
-    local step = 0.6 * H
+    local step = laneStep(H)
     Display:Update({}, now - 1)
     Display:Update({
         row("LaneA", now + 30), row("LaneB", now + 30.1),
@@ -256,7 +260,7 @@ test("A5: lanes follow the clock -- icons that drift apart drop back to lane 0",
     slotOf("DriftB")._mEnd = now + 1.05
     Display:Motion(now)
     local _, y1 = offsets("DriftB")
-    near(y1, 0.6 * S.Height, "the later icon steps to lane 1")
+    near(y1, laneStep(S.Height), "the later icon steps to lane 1")
     slotOf("DriftB")._mEnd = now + 20
     Display:Motion(now)
     local _, y2 = offsets("DriftB")
@@ -267,7 +271,7 @@ end)
 test("A5: a vertical bar offsets along x (right, left, right x2); the axis rides y", function()
     Display:Init()
     local now = 61300
-    local step = 0.6 * S.Height
+    local step = laneStep(S.Height)
     Settings:Set("Cooldown", "Vertical", true)
     Display:Update({}, now - 1)
     Display:Update({
@@ -303,7 +307,7 @@ end)
 test("A5: a flipped horizontal bar mirrors the axis, not the lane sides", function()
     Display:Init()
     local now = 61400
-    local step = 0.6 * S.Height
+    local step = laneStep(S.Height)
     Settings:Set("Cooldown", "Flip", true)
     Display:Update({}, now - 1)
     Display:Update({ row("FA", now + 30), row("FB", now + 30.1), row("FC", now + 30.2) }, now)
@@ -323,11 +327,11 @@ test("A5: the lane step follows the icon size", function()
     Display:Update({}, now - 1)
     Display:Update({ row("IA", now + 30), row("IB", now + 30.1) }, now)
     local _, y = offsets("IB")
-    near(y, 0.6 * 40, "0.6 of the drawn icon size")
+    near(y, laneStep(40), "one step = the drawn icon size + the lane gap")
     Settings:Set("Cooldown", "IconSize", 20)
     Display:Motion(now)
     _, y = offsets("IB")
-    near(y, 0.6 * 20, "a resize re-places the laned icon")
+    near(y, laneStep(20), "a resize re-places the laned icon")
     Settings:Reset("Cooldown", "IconSize")
     Settings:Reset("Cooldown", "IconSizeOn")
     Display:Update({}, now + 1)
@@ -356,7 +360,7 @@ test("A5: the splash and the ready pulse keep their axis placement under a lane"
     assertTrue(n >= 2, "both first sightings splashed (" .. n .. ")")
     -- The ready pulse of a laned icon: on the anchor, on the axis line (y = 0).
     local laneY = select(2, offsets("SpB"))
-    near(laneY, 0.6 * H, "SpB is laned")
+    near(laneY, laneStep(H), "SpB is laned")
     Display:OnReady("SpB", now + 0.1)
     Display:Update({ row("SpA", now + 30) }, now + 0.05)
     local pulse = Display.pulsePool[1]
@@ -531,4 +535,33 @@ test("A5: overlapping icons that share a lane (lane 3 overflow) still cross-fade
         near(slotOf("OvP" .. i).frame:GetAlpha(), S.AlphaMax, "filler " .. i)
     end
     Display:Update({}, now + 3)
+end)
+
+test("A5: a laned icon clears the icon of the lane below it; the bar frame and the title do not move",
+function()
+    Display:Init()
+    local now = 62200
+    Display:Update({}, now - 1)
+    local top0, bottom0 = Display.anchor:GetTop(), Display.anchor:GetBottom()
+    local tp, trel, trp, tx, ty = Display.title:GetPoint()
+    Display:Update({
+        row("ClA", now + 30), row("ClB", now + 30.1),
+        row("ClC", now + 30.2), row("ClD", now + 30.3),
+    }, now)
+    local fa, fb, fc, fd = slotOf("ClA").frame, slotOf("ClB").frame,
+        slotOf("ClC").frame, slotOf("ClD").frame
+    local gap = Display.LANE_GAP
+    -- Lane 1 (B) sits above lane 0 (A); lane 3 (D) above lane 1; lane 2 (C) below A.
+    assertTrue(fb:GetBottom() - fa:GetTop() >= gap - 1e-3, "B clears A (timer text included)")
+    assertTrue(fd:GetBottom() - fb:GetTop() >= gap - 1e-3, "D clears B")
+    assertTrue(fa:GetBottom() - fc:GetTop() >= gap - 1e-3, "A clears C")
+    -- The bar frame is exactly where and as big as it was: icons overflow it.
+    near(Display.anchor:GetTop(), top0, "frame top")
+    near(Display.anchor:GetBottom(), bottom0, "frame bottom")
+    assertTrue(fd:GetTop() > Display.anchor:GetTop(), "lane 3 reaches above the frame")
+    -- The title stays anchored where it was (the lanes never touch it).
+    local tp2, trel2, trp2, tx2, ty2 = Display.title:GetPoint()
+    assertEquals(tp, tp2); assertTrue(trel == trel2); assertEquals(trp, trp2)
+    near(tx2, tx); near(ty2, ty)
+    Display:Update({}, now + 1)
 end)

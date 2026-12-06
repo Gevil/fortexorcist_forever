@@ -2224,8 +2224,8 @@ function()
     near3(ax, axis); near3(bx, axis)
     assertTrue(math.abs(ax - bx) < 1e-3,
         "both icons keep the TRUE axis position (the lane never fakes time)")
-    near3(by - ay, H * 0.6,
-        "one icon-width apart on the axis: the second sits lane 1, 0.6 icon above")
+    near3(by - ay, H + Display.LANE_GAP,
+        "one icon-width apart on the axis: the second sits lane 1, one icon + gap above")
 end)
 
 test("MT-10: the lane set resets per pass (the per-pass wipe), and an isolated icon rides lane 0",
@@ -2251,7 +2251,7 @@ function()
     -- not per-slot memory.
     Display:Update({ pair[2] }, now + 0.2)
     local _, _, _, _, by3 = slotOf("Lane B").frame:GetPoint()
-    assertTrue(math.abs(by3 - by2) >= H * 0.6 - 1e-3,
+    assertTrue(math.abs(by3 - by2) >= H + Display.LANE_GAP - 1e-3,
         "the crowded offset steps back to the axis when the crowd leaves")
     Display:Update({}, now + 0.3)
 end)
@@ -2281,8 +2281,8 @@ function()
         if yoff < minOff then minOff = yoff end
     end
     local spread = maxOff - minOff
-    assertTrue(spread <= 3 * H * 0.6 + 1e-3,
+    assertTrue(spread <= 3 * (H + Display.LANE_GAP) + 1e-3,
         "the whole cluster stays within the lane range (-1..+2 steps): "
-        .. spread .. " <= " .. (3 * H * 0.6))
+        .. spread .. " <= " .. (3 * (H + Display.LANE_GAP)))
     Display:Update({}, now + 0.1)
 end)

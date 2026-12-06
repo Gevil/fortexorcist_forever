@@ -80,11 +80,18 @@ test("Advanced: the page builds, every row rides the Advanced module", function(
             keys[wd.spec.key] = true
         end
     end
-    assertEquals(12, n, "4 behaviour rows + 8 strata rows")
-    for _, key in ipairs({ "ShowStartupText", "AnimateScroll",
-        "ExpandSubcats", "LoadExpandSubcats", "CooldownStrata",
-        "SplashStrata", "TimerStrata", "HunterStrata", "ShardStrata",
-        "SoulstoneStrata", "HealthstoneStrata", "SummonStrata" }) do
+    local hunter = O:IndexIdApplies("Hunter")
+    local warlock = O:IndexIdApplies("Soulstone")
+    assertEquals(7 + (hunter and 1 or 0) + (warlock and 4 or 0), n,
+        "4 behaviour rows + 3 common strata rows + this class's own")
+    local want = { "ShowStartupText", "AnimateScroll", "ExpandSubcats",
+        "LoadExpandSubcats", "CooldownStrata", "SplashStrata", "TimerStrata" }
+    if hunter then want[#want + 1] = "HunterStrata" end
+    if warlock then
+        for _, k in ipairs({ "ShardStrata", "SoulstoneStrata",
+            "HealthstoneStrata", "SummonStrata" }) do want[#want + 1] = k end
+    end
+    for _, key in ipairs(want) do
         assertTrue(keys[key], "the page ships a row for " .. key)
     end
 end)

@@ -349,7 +349,9 @@ function()
         "ShardStrata", "SoulstoneStrata", "HealthstoneStrata",
         "SummonStrata" }) do
         local row = advancedWidget(page, key)
-        assertNotNil(row and row.caption, key .. " is a picker")
+        -- Class rows exist only for their class (next test); every row
+        -- that is there is a picker.
+        if row then assertNotNil(row.caption, key .. " is a picker") end
     end
     S:Reset("Advanced", "CooldownStrata")
     O:Close()
@@ -471,5 +473,38 @@ function()
     assertEquals(false, sectionNamed(page, "First").bar.collapsed)
     assertEquals(false, sectionNamed(page, "Second").bar.collapsed)
     dropTestPage()
+    O:Close()
+end)
+
+test("Advanced: class-specific frame-level rows show only to that class",
+function()
+    local function titles(token)
+        local out, keys = {}, {}
+        withClass(token, function()
+            O:InvalidatePage("Advanced")
+            O:Open("Advanced")
+            for _, sec in ipairs(O.pagesBuilt["Advanced"].sections) do
+                out[sec.title] = true
+                for _, wd in ipairs(sec.widgets) do keys[wd.spec.key] = true end
+            end
+        end)
+        return out, keys
+    end
+    local t, k = titles("HUNTER")
+    assertNil(t["Warlock Tools"], "no Warlock section for a Hunter")
+    assertNil(k.ShardStrata)
+    assertNil(k.SummonStrata)
+    assertTrue(t["Hunter Tools"] and k.HunterStrata, "the Hunter's own row")
+    t, k = titles("WARLOCK")
+    assertTrue(t["Warlock Tools"], "the Warlock section for a Warlock")
+    assertTrue(k.ShardStrata and k.SoulstoneStrata and k.HealthstoneStrata
+        and k.SummonStrata)
+    assertNil(t["Hunter Tools"])
+    -- The stored values stay.
+    S:Set("Advanced", "ShardStrata", "HIGH")
+    titles("HUNTER")
+    assertEquals("HIGH", S:Get("Advanced", "ShardStrata"))
+    S:Reset("Advanced", "ShardStrata")
+    O:InvalidatePage("Advanced")
     O:Close()
 end)

@@ -202,19 +202,31 @@ function O:PlayerClass()
     return nil
 end
 
---- The indices (into O.INDEX) of the tiles that apply to this player, in
---- order. A class tile shows for its class; while the class is unknown it
---- shows only when its page is registered.
-function O:VisibleIndex()
+--- Does the tile `entry` apply to this player? A class tile shows for its
+--- class; while the class is unknown it shows only when its page is
+--- registered. The one class gate: the tile strip and the Advanced page's
+--- class-specific rows both ask it.
+function O:EntryApplies(entry)
+    if not entry.class then return true end
     local cls = self:PlayerClass()
+    if cls then return cls == entry.class end
+    return self.pages[entry.id] ~= nil
+end
+
+--- Same question by tile id (false for an unknown id).
+function O:IndexIdApplies(id)
+    for _, entry in ipairs(O.INDEX) do
+        if entry.id == id then return self:EntryApplies(entry) end
+    end
+    return false
+end
+
+--- The indices (into O.INDEX) of the tiles that apply to this player, in
+--- order.
+function O:VisibleIndex()
     local out = {}
     for i, entry in ipairs(O.INDEX) do
-        local shown = true
-        if entry.class then
-            if cls then shown = (cls == entry.class)
-            else shown = self.pages[entry.id] ~= nil end
-        end
-        if shown then out[#out + 1] = i end
+        if self:EntryApplies(entry) then out[#out + 1] = i end
     end
     return out
 end

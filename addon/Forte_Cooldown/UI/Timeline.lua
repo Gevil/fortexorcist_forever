@@ -314,13 +314,15 @@ local DEFAULT = { point = "CENTER", relPoint = "CENTER", x = 0, y = -150, locked
 --- Overlap lanes (A5). Icons whose axis spans would overlap step off the bar
 --- axis in the PERPENDICULAR direction: lane 0 rides the bar, lane 1 sits one
 --- step above it (right of it on a vertical bar), lane 2 one step below
---- (left), lane 3 two steps above. The step is LANE_STEP icon sizes; icons
---- crowded past lane 3 stay on lane 3 and overlap (the honest degraded state).
---- LANE_SIDE[lane] is the signed number of steps: + = above/right.
+--- (left), lane 3 two steps above. One step is the live icon size plus
+--- LANE_GAP, so a laned icon clears the icon of the lane below it (and its
+--- timer text); icons crowded past lane 3 stay on lane 3 and overlap (the
+--- honest degraded state). LANE_SIDE[lane] is the signed number of steps:
+--- + = above/right.
 local LANE_MAX = 3
-local LANE_STEP = 0.6      -- perpendicular step / icon size
-local LANE_GAP = 2         -- px of clear air between two icons of one lane
+local LANE_GAP = 2         -- px of clear air between two icons (same lane along the axis, adjacent lanes across it)
 local LANE_SIDE = { [0] = 0, 1, -1, 2 }
+D.LANE_GAP = LANE_GAP
 
 -- Scratch for the per-frame lane pass (module scope: nothing is allocated per
 -- frame). `laneOrder` holds the bound slots ordered along the axis; it is
@@ -2189,12 +2191,13 @@ end
 
 --- One icon's place (shared by the full pass and the motion pass): the
 --- anchor triple of the axis position `x` plus the lane's perpendicular
---- step (LANE_SIDE[lane] * LANE_STEP icon sizes; + = above, right on a
+--- step (LANE_SIDE[lane] * (iconSize() + LANE_GAP): one lane clears the
+--- icon of the lane below it; + = above, right on a
 --- vertical bar -- Flip mirrors only the axis, never the side). Dirty-checked
 --- on (x, point, step).
 function D:_PlaceIcon(slot, x, lane)
     local point, ox, oy = axisPoint(x)
-    local step = LANE_SIDE[lane] * LANE_STEP * iconSize()
+    local step = LANE_SIDE[lane] * (iconSize() + LANE_GAP)
     if S.Vertical then ox = ox + step else oy = oy + step end
     if slot._cx ~= x or slot._cp ~= point or slot._cs ~= step then
         slot._cx, slot._cp, slot._cs = x, point, step

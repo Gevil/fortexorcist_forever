@@ -195,24 +195,28 @@ O:RegisterPage({
             module = M, keys = { "TimerStrata" },
             tip = "The spell timer panel.",
         })
-        b.Section("Hunter Tools", function(s)
-            strataRow(s, "HunterStrata", "Frame level")
-        end, {
-            module = M, keys = { "HunterStrata" },
-            tip = "The Hunter swing bar. Only Hunters see it; the level is"
-                .. " kept for every other class.",
-        })
-        b.Section("Warlock Tools", function(s)
-            strataRow(s, "ShardStrata", "Frame level - Shard Spy")
-            strataRow(s, "SoulstoneStrata", "Frame level - Soulstone Tracker")
-            strataRow(s, "HealthstoneStrata", "Frame level - Healthstone Spy")
-            strataRow(s, "SummonStrata", "Frame level - Summon Assistant")
-        end, {
-            module = M,
-            keys = { "ShardStrata", "SoulstoneStrata", "HealthstoneStrata",
-                "SummonStrata" },
-            tip = "The four Warlock windows. Only Warlocks see them; the"
-                .. " levels are kept for every other class.",
-        })
+        -- Class-specific frames: shown only to that class (the tile
+        -- strip's gate); the stored levels of the other classes stay.
+        if O:IndexIdApplies("Hunter") then
+            b.Section("Hunter Tools", function(s)
+                strataRow(s, "HunterStrata", "Frame level")
+            end, {
+                module = M, keys = { "HunterStrata" },
+                tip = "The Hunter swing bar.",
+            })
+        end
+        if O:IndexIdApplies("Soulstone") then
+            b.Section("Warlock Tools", function(s)
+                strataRow(s, "ShardStrata", "Frame level - Shard Spy")
+                strataRow(s, "SoulstoneStrata", "Frame level - Soulstone Tracker")
+                strataRow(s, "HealthstoneStrata", "Frame level - Healthstone Spy")
+                strataRow(s, "SummonStrata", "Frame level - Summon Assistant")
+            end, {
+                module = M,
+                keys = { "ShardStrata", "SoulstoneStrata", "HealthstoneStrata",
+                    "SummonStrata" },
+                tip = "The four Warlock windows.",
+            })
+        end
     end,
 })

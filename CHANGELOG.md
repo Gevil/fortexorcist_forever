@@ -12,6 +12,27 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## Unreleased
+
+A readability and usability pass over the settings window, the bars and the chat commands.
+
+- **Settings window:**
+  - The tips at the top of each page no longer overlap the settings below them, and they start folded.
+  - The page tiles are about half as tall and only show pages that apply to your class (no more dimmed Warlock tiles on a Hunter), so each page shows many more settings at once.
+  - Checkboxes sit in front of their label. Colour rows show just the swatch (the numbers are in the tooltip).
+  - "Frame level" is now a dropdown instead of a text box, and shows only for your class's modules.
+  - The shared profile's tab is called "Account-wide"; deleting a profile has its own section with a red button.
+  - Every tip and tooltip was rewritten in plain language (no more source file names, line numbers or "the original" notes).
+  - The Cooldown page is split into Size and look, Ready effects, Scale and Filters. The two ready effects are named apart: "Pulse icon when ready" (small, on the bar) and "Big splash icon (movable)" (Secondary Splash page).
+  - Clearer names: "Gap between bars" / "Gap between groups", "Length limit (s)", "Scale curve (1 = even)", "Highlight on failed cast" and others.
+  - The Sound page has a Test button for every sound.
+- **Cooldown bar:** the scale labels are readable ("0 1s 10s 30s 60s 2m"), and icons that would sit on top of each other now spread into lanes above and below the bar instead of hiding each other's timers. `/fx lock` and `/fx unlock` say what they do.
+- **Spell Timer bars:** time and name text is white with an outline, easier to read on the yellow and red bars.
+- **Commands:** `/fx help` (also `/fx` and `/fx ?`) lists the commands; unknown words get a clear message instead of a version line. Test Mode's messages are plain.
+- Hunter Tools: shorter labels (explanations moved into the tooltips); the unused "Latency strip" row is gone.
+
+---
+
 ## [1.0.10] - 2026-12-06
 
 - **Spell Timer: the Summon Hawk bars have their icon again.** The hawk rows are named `Summon Hawk 1` and `Summon Hawk 2` (one per slot), which is not a spell name, so every icon lookup failed and the slot showed the question mark. A row whose name ends in a slot number now takes the icon of the base spell.
