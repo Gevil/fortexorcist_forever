@@ -143,6 +143,7 @@ FX.Cooldown.TimelineSkin = {
     -- Our NU2 gates ride their own `<Key>On` key (the Forte_Timer
     -- `Max`/`MaxOn` convention).
     IconSizeOn = false, IconSize = 36,
+    LaneSide = "up",                          -- A5: "up" | "both" | "down"
     Max = 300, Loga = 0.33,                   -- the power axis (:1816, :1836)
     CustomTags = "0 1 10 30 60 120 300 600",  -- CustomTags[1] (:1840)
     BackdropBG = TEX .. "Background",         -- Backdrop[1]
@@ -312,16 +313,27 @@ local ANCHOR_W, ANCHOR_H = S.Width, 20
 local DEFAULT = { point = "CENTER", relPoint = "CENTER", x = 0, y = -150, locked = true }
 
 --- Overlap lanes (A5). Icons whose axis spans would overlap step off the bar
---- axis in the PERPENDICULAR direction: lane 0 rides the bar, lane 1 sits one
---- step above it (right of it on a vertical bar), lane 2 one step below
---- (left), lane 3 two steps above. One step is the live icon size plus
+--- axis in the PERPENDICULAR direction. One step is the live icon size plus
 --- LANE_GAP, so a laned icon clears the icon of the lane below it (and its
---- timer text); icons crowded past lane 3 stay on lane 3 and overlap (the
---- honest degraded state). LANE_SIDE[lane] is the signed number of steps:
---- + = above/right.
+--- timer text). The `LaneSide` setting picks the pattern, in signed steps
+--- (+ = above the bar, right of a vertical bar):
+---   up   (default) {0, +1, +2, +3}   every lane above: the Hunter swing bar
+---                                    sits BELOW the cooldown bar
+---   both           {0, +1, -1, +2}
+---   down           {0, -1, -2, -3}
+--- An unknown value behaves as "up". Two further rules bound the pattern to
+--- the room that really exists (D:RefreshLaneSide, cached, never per frame):
+--- the pattern is mirrored when the other side of the bar fits strictly more
+--- lanes, and a lane whose offset would leave the screen is unavailable.
+--- An icon that finds no free available lane takes the highest available
+--- one and overlaps (the honest degraded state).
 local LANE_MAX = 3
 local LANE_GAP = 2         -- px of clear air between two icons (same lane along the axis, adjacent lanes across it)
-local LANE_SIDE = { [0] = 0, 1, -1, 2 }
+local LANE_PATTERNS = {
+    up   = { [0] = 0, 1, 2, 3 },
+    both = { [0] = 0, 1, -1, 2 },
+    down = { [0] = 0, -1, -2, -3 },
+}
 D.LANE_GAP = LANE_GAP
 
 -- Scratch for the per-frame lane pass (module scope: nothing is allocated per
@@ -812,14 +824,48 @@ local function rectNum(f, method)
     return v
 end
 
---- A5: which side of the bar lane 1 takes. Default: above (right of a
---- vertical bar). When the room on that side of the bar (screen edge minus
---- the bar's edge, in UIParent units) is smaller than one lane step AND the
---- opposite side has more room, the sides flip (lane 1 below / left, lane 2
---- above / right) and the cached boolean `self._lanesFlip` says so.
+--- A5: set the lane tables from the `LaneSide` pattern and the cached room
+--- (`_roomPos` / `_roomNeg`: whole steps that fit above/right and below/left
+--- of the bar, 0..). Flip rule: the pattern's preferred direction is the sign
+--- of its lane 1; it is mirrored (every non-zero lane negated, cached as the
+--- boolean `self._lanesFlip`) only when the OTHER side fits strictly more
+--- lanes, comparing min(3, steps). `_laneMul[l]` = the signed steps of lane
+--- l, `_laneOK[l]` = whether that lane is on screen (lane 0 always),
+--- `_laneTop` = the highest available lane. The two tables are built once
+--- and rewritten in place: nothing is allocated after the first call.
+function D:_RebuildLanes()
+    local pat = LANE_PATTERNS[S.LaneSide] or LANE_PATTERNS.up
+    local rp = math.min(LANE_MAX, self._roomPos or LANE_MAX)
+    local rn = math.min(LANE_MAX, self._roomNeg or LANE_MAX)
+    local pref, other = rn, rp
+    if pat[1] > 0 then pref, other = rp, rn end
+    local flip = other > pref
+    self._lanesFlip = flip
+    local mul, ok = self._laneMul, self._laneOK
+    if not mul then
+        mul, ok = {}, {}
+        self._laneMul, self._laneOK = mul, ok
+    end
+    local top = 0
+    for l = 0, LANE_MAX do
+        local m = pat[l]
+        if flip then m = -m end
+        mul[l] = m
+        local avail = m == 0 or (m > 0 and m <= rp) or (m < 0 and -m <= rn)
+        ok[l] = avail
+        if avail then top = l end
+    end
+    self._laneTop = top
+end
+
+--- A5: how much room the bar has for lanes. Reads the bar rect against
+--- UIParent (pcall + PlainOrNil, both effective scales, UIParent units) and
+--- converts the distance from the bar's centre line to each screen edge into
+--- whole lane steps (TM.lanesFit), then rebuilds the lane tables.
 --- Evaluated ONLY when the bar moves (ApplyPosition, SavePosition, Reset),
---- the icon size / scale / orientation changes -- never per frame. An
---- unreadable rect keeps the current answer.
+--- or the icon size / scale / orientation / LaneSide changes -- never per
+--- frame. An unreadable rect keeps the previous room (a first read that
+--- fails assumes room for every lane).
 function D:RefreshLaneSide()
     local f = self.anchor
     if not f or not UIParent then return end
@@ -827,19 +873,31 @@ function D:RefreshLaneSide()
     local r, t = rectNum(f, "GetRight"), rectNum(f, "GetTop")
     local sw, sh = rectNum(UIParent, "GetWidth"), rectNum(UIParent, "GetHeight")
     local fs, ps = rectNum(f, "GetEffectiveScale"), rectNum(UIParent, "GetEffectiveScale")
-    if not (l and b and r and t and sw and sh and fs and ps and ps > 0) then
-        if self._lanesFlip == nil then self._lanesFlip = false end
-        return
+    if l and b and r and t and sw and sh and fs and ps and ps > 0 then
+        local k = fs / ps                      -- frame units -> UIParent units
+        local ih = iconSize() * k
+        local step = (iconSize() + LANE_GAP) * k
+        local posDist, negDist
+        if S.Vertical then
+            local cx = (l + r) * 0.5 * k
+            posDist, negDist = sw - cx, cx
+        else
+            local cy = (b + t) * 0.5 * k
+            posDist, negDist = sh - cy, cy
+        end
+        self._roomPos = TM.lanesFit(posDist, ih, step)
+        self._roomNeg = TM.lanesFit(negDist, ih, step)
+    elseif self._roomPos == nil then
+        self._roomPos, self._roomNeg = LANE_MAX, LANE_MAX
     end
-    local k = fs / ps                          -- frame units -> UIParent units
-    local step = (iconSize() + LANE_GAP) * k
-    local hi, lo                               -- room on the lane-1 side / the other side
-    if S.Vertical then
-        hi, lo = sw - r * k, l * k
-    else
-        hi, lo = sh - t * k, b * k
-    end
-    self._lanesFlip = (hi < step and lo > hi) and true or false
+    self:_RebuildLanes()
+end
+
+--- `LaneSide` ("up" | "both" | "down"): the lane pattern. Anything else
+--- behaves as "up". Safe before Init.
+function D:SetLaneSide(v)
+    S.LaneSide = LANE_PATTERNS[v] and v or "up"
+    if self.anchor then self:RefreshLaneSide() end
 end
 
 --- Snapshot the anchor's current anchoring after a native drag.
@@ -1607,6 +1665,7 @@ local KEYMAP = {
     -- :1805) and the APPEARANCE "Bar text" colour (:1765, def :1838).
     IconSize = "SetIconSize",
     IconSizeOn = "SetIconSizeOn",
+    LaneSide = "SetLaneSide",
     TextColor = "SetTextColor",
     -- The SPECIFICS icon block (:1716-1719) and the SPLASH block
     -- (:1723-1724), plus the TIME RANGE filters (:1729-1732) and their
@@ -1665,7 +1724,7 @@ local STORED = {
         "Spark", "Scale", "Alpha",
         "BarAlpha", "BarAlphaMax", "IconTime", "IconTextColor",
         "IconTextColorOn", "Splash", "SplashOnCast", "SplashFactor",
-        "IconSize", "IconSizeOn", "TextColor",
+        "IconSize", "IconSizeOn", "TextColor", "LaneSide",
         "MinRange", "MinRangeOn", "MaxRange", "MaxRangeOn",
         "MinRemaining", "MinRemainingOn", "MaxRemaining",
         "MaxRemainingOn",
@@ -2247,15 +2306,15 @@ end
 
 --- One icon's place (shared by the full pass and the motion pass): the
 --- anchor triple of the axis position `x` plus the lane's perpendicular
---- step (LANE_SIDE[lane] * (iconSize() + LANE_GAP): one lane clears the
---- icon of the lane below it; + = above, right on a vertical bar, and the
---- sign flips while `_lanesFlip` says the bar is too near that screen edge
---- (RefreshLaneSide). Flip mirrors only the axis, never the side).
+--- step: `_laneMul[lane]` signed steps (the LaneSide pattern, mirrored when
+--- RefreshLaneSide found more room on the other side; + = above, right on a
+--- vertical bar) times (iconSize() + LANE_GAP), so one lane clears the icon
+--- of the lane below it. Flip mirrors only the axis, never the side.
 --- Dirty-checked on (x, point, step).
 function D:_PlaceIcon(slot, x, lane)
     local point, ox, oy = axisPoint(x)
-    local step = LANE_SIDE[lane] * (iconSize() + LANE_GAP)
-    if self._lanesFlip then step = -step end
+    local mul = self._laneMul
+    local step = (mul and mul[lane] or LANE_PATTERNS.up[lane]) * (iconSize() + LANE_GAP)
     if S.Vertical then ox = ox + step else oy = oy + step end
     if slot._cx ~= x or slot._cp ~= point or slot._cs ~= step then
         slot._cx, slot._cp, slot._cs = x, point, step
@@ -2270,9 +2329,10 @@ end
 --- (the engine feed is ordered by finish time, which is monotonic with the
 --- axis, so the sort is one O(n) scan on the normal feed; it only moves
 --- anything for a row that rides `rechargeEnd` out of endTime order). Then
---- each icon in axis order takes the lowest lane (0..2) whose previous icon's
---- far edge, plus LANE_GAP, is at or before this icon's near edge; no free
---- lane -> lane 3 (overlap accepted). Writes `slot._cl`; allocates nothing.
+--- each icon in axis order takes the lowest AVAILABLE lane (_laneOK: on
+--- screen) whose previous icon's far edge, plus LANE_GAP, is at or before
+--- this icon's near edge; no free available lane -> the highest available
+--- lane (_laneTop; overlap accepted). Writes `slot._cl`; allocates nothing.
 function D:_AssignLanes(n)
     local slots = self._islot
     local ih = iconSize()
@@ -2287,13 +2347,18 @@ function D:_AssignLanes(n)
         laneOrder[j + 1] = slot
     end
     for l = 0, LANE_MAX do laneEnd[l] = -math.huge end
+    local ok = self._laneOK               -- nil: every lane is on screen
+    local top = self._laneTop or LANE_MAX
     local laned = false
     for i = 1, n do
         local slot = laneOrder[i]
         local x = slot._mx
-        local lane = LANE_MAX
-        for l = 0, LANE_MAX - 1 do
-            if laneEnd[l] + LANE_GAP <= x then lane = l break end
+        local lane = top
+        for l = 0, LANE_MAX do
+            if (not ok or ok[l]) and laneEnd[l] + LANE_GAP <= x then
+                lane = l
+                break
+            end
         end
         laneEnd[lane] = x + ih
         slot._cl = lane

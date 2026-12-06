@@ -110,6 +110,19 @@ function TM.tagsFit(list, charW, gap, fixed)
     return kept
 end
 
+--- Overlap-lane room (A5): how many WHOLE lane steps an icon can be offset
+--- from the bar's centre line towards one screen edge without leaving the
+--- screen. `distance` = bar centre line to that edge, `ih` = icon size,
+--- `step` = one lane step (icon size + gap), all in the same units. A lane
+--- k icon spans centre +- (k*step + ih/2), so k <= (distance - ih/2)/step.
+--- Never negative. Pure arithmetic, allocates nothing.
+function TM.lanesFit(distance, ih, step)
+    if not (step > 0) then return 0 end
+    local n = math.floor((distance - ih * 0.5) / step + 1e-9)
+    if n < 0 then return 0 end
+    return n
+end
+
 --- The custom time-tag list for `customTags` (a "0 1 10 30 60 120 300 600"
 --- string, FW.InstanceDefault.Cooldown.CustomTags[1] :1840): parses every
 --- whole number, drops tags >= Max (the original's `if v < s.Max ... else

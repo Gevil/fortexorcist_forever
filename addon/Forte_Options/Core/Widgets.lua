@@ -271,7 +271,13 @@ local function attachResetIcon(w, spec)
     local btn = makeIconButton(w.row, C.ICON_W,
         "Reset '" .. tostring(spec.label) .. "' to the default value",
         nil,
-        function() FX.Settings:Reset(spec.module, spec.key) end)
+        function()
+            FX.Settings:Reset(spec.module, spec.key)
+            -- Repaint from the store (SEL captions kept the old choice).
+            -- Read at click time: the kind assigns w.refresh after this
+            -- icon is attached; kinds without one are skipped.
+            if type(w.refresh) == "function" then w.refresh() end
+        end)
     btn:SetPoint("RIGHT", w.row, "RIGHT", 0, 0)
     w.resetBtn = btn
 end

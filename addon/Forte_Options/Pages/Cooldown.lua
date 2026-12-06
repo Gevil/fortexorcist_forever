@@ -63,6 +63,13 @@ local O = FX.Options
 
 local M = "Cooldown"
 
+-- The 'Icon lanes' picker: stored value -> caption.
+local LANE_ITEMS = {
+    { value = "up",   label = "Above the bar" },
+    { value = "both", label = "Both sides" },
+    { value = "down", label = "Below the bar" },
+}
+
 FX.Settings:Register(M, {
     -- Basics (the original's BASICS rows, Forte_Cooldown.lua :1704-1708:
     -- Enable, "Flip to vertical", "Flip bar direction", "Auto-hide when no
@@ -86,6 +93,10 @@ FX.Settings:Register(M, {
     -- tags and the segments keep riding Height (:502, :1236).
     IconSizeOn = false,
     IconSize = 36,
+    -- A5 icon lanes: where icons that would overlap spread to. "up" = every
+    -- lane above the bar (right of a vertical bar), "both" = alternating,
+    -- "down" = below. Anything else behaves as "up" (Display:SetLaneSide).
+    LaneSide = "up",
     -- The bar alpha RANGE (the SPECIFICS rows :1716 "Minimum bar alpha" and
     -- :1717 "Maximum bar alpha" = the source's `Alpha` :1818 / `AlphaMax`
     -- :1819). Our keys carry the Bar prefix: this module's `Alpha` key is
@@ -279,6 +290,12 @@ O:RegisterPage({
             s.NUM({ module = M, key = "IconSize", label = "Icon size",
                 min = 1, max = 256, step = 1,
                 tip = "Icon size in pixels when custom icon size is on. It also sizes glows and splashes, but not the time scale. The default is 36." })
+            -- A5: where the lanes go when several cooldowns finish
+            -- together. SEL maps the stored value to the caption itself
+            -- (items = { value, label }), so the store keeps 'up'/'both'/'down'.
+            s.SEL({ module = M, key = "LaneSide", label = "Icon lanes",
+                pickWidth = 150, items = LANE_ITEMS,
+                tip = "When several cooldowns finish together their icons spread into lanes so none hides another. Above keeps the Hunter swing bar below the cooldown bar visible; Both sides uses less height." })
             -- `Alpha`/`AlphaMax` of the source ride the `BarAlpha`/
             -- `BarAlphaMax` keys: this module's `Alpha` key is the header
             -- frame's alpha (OP-06), a different law. Source rows
@@ -298,7 +315,7 @@ O:RegisterPage({
                 tip = "Colour of the time text on icons. Only used when the custom colour box above is ticked." })
         end, {
             module = M,
-            keys = { "Width", "Height", "IconSizeOn", "IconSize",
+            keys = { "Width", "Height", "IconSizeOn", "IconSize", "LaneSide",
                 "BarAlpha", "BarAlphaMax",
                 "IconTime", "IconTextColorOn", "IconTextColor" },
             tip = "Bar and icon size, how see-through the icons are, and the icon text.",

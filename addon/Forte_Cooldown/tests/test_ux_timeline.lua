@@ -26,6 +26,29 @@ local function slotOf(name) return Display._byName[name] end
 --- size plus the lane gap (a laned icon clears the icon of the lane below).
 local function laneStep(iconSize) return iconSize + Display.LANE_GAP end
 
+--- A test body run with the LaneSide setting at `value` (the store, so the
+--- real wiring runs), the default restored afterwards. The lane tests that
+--- describe the alternating {0,+1,-1,+2} pattern run under "both".
+local function withSide(value, body)
+    return function()
+        Display:Init()
+        Settings:Set("Cooldown", "LaneSide", value)
+        local ok, err = pcall(body)
+        Settings:Reset("Cooldown", "LaneSide")
+        if not ok then error(err, 0) end
+    end
+end
+
+--- `n` crowded rows that all share one lane chain (0.1 s apart on the curve).
+local function feedN(now, n, prefix)
+    local f = {}
+    for i = 1, n do f[i] = {
+        name = prefix .. i, start = 0, duration = 999,
+        endTime = now + 30 + (i - 1) * 0.1,
+    } end
+    return f
+end
+
 local function row(name, endTime)
     return { name = name, start = 0, duration = 999, endTime = endTime }
 end
@@ -195,7 +218,7 @@ function()
 end)
 
 test("A5: four cooldowns ending within 0.5 s get four distinct perpendicular offsets; the axis stays true",
-function()
+withSide("both", function()
     Display:Init()
     local now = 61000
     local H = S.Height
@@ -232,7 +255,7 @@ function()
         assertTrue(slot.timeFS:GetParent() == slot.frame)
     end
     Display:Update({}, now + 1)
-end)
+end))
 
 test("A5: well-separated icons all stay on lane 0", function()
     Display:Init()
@@ -268,7 +291,7 @@ test("A5: lanes follow the clock -- icons that drift apart drop back to lane 0",
     Display:Update({}, now + 2)
 end)
 
-test("A5: a vertical bar offsets along x (right, left, right x2); the axis rides y", function()
+test("A5: a vertical bar offsets along x (right, left, right x2); the axis rides y", withSide("both", function()
     Display:Init()
     local now = 61300
     local step = laneStep(S.Height)
@@ -302,9 +325,9 @@ test("A5: a vertical bar offsets along x (right, left, right x2); the axis rides
     Settings:Reset("Cooldown", "Flip")
     Settings:Reset("Cooldown", "Vertical")
     Display:Update({}, now + 1)
-end)
+end))
 
-test("A5: a flipped horizontal bar mirrors the axis, not the lane sides", function()
+test("A5: a flipped horizontal bar mirrors the axis, not the lane sides", withSide("both", function()
     Display:Init()
     local now = 61400
     local step = laneStep(S.Height)
@@ -317,7 +340,7 @@ test("A5: a flipped horizontal bar mirrors the axis, not the lane sides", functi
     x, y = offsets("FC"); near(y, -step, "lane 2 is below"); assertTrue(math.abs(x + axis) < 1.5)
     Settings:Reset("Cooldown", "Flip")
     Display:Update({}, now + 1)
-end)
+end))
 
 test("A5: the lane step follows the icon size", function()
     Display:Init()
@@ -538,7 +561,7 @@ test("A5: overlapping icons that share a lane (lane 3 overflow) still cross-fade
 end)
 
 test("A5: a laned icon clears the icon of the lane below it; the bar frame and the title do not move",
-function()
+withSide("both", function()
     Display:Init()
     local now = 62200
     Display:Update({}, now - 1)
@@ -563,6 +586,23 @@ function()
     local tp2, trel2, trp2, tx2, ty2 = Display.title:GetPoint()
     assertEquals(tp, tp2); assertTrue(trel == trel2); assertEquals(trp, trp2)
     near(tx2, tx); near(ty2, ty)
+    Display:Update({}, now + 1)
+end))
+
+test("A5: with 'up' (default) every laned icon clears the icon of the lane below it", function()
+    Display:Init()
+    local now = 62250
+    Display:Reset()
+    Display:Update({}, now - 1)
+    Display:Update(feedN(now, 4, "Cu"), now)
+    local gap = Display.LANE_GAP
+    local f = {}
+    for i = 1, 4 do f[i] = slotOf("Cu" .. i).frame end
+    for i = 2, 4 do
+        assertTrue(f[i]:GetBottom() - f[i - 1]:GetTop() >= gap - 1e-3,
+            "lane " .. (i - 1) .. " clears lane " .. (i - 2))
+        assertTrue(f[i]:GetBottom() >= Display.anchor:GetBottom(), "never below the bar")
+    end
     Display:Update({}, now + 1)
 end)
 
@@ -601,96 +641,378 @@ test("A5: the caption steps aside while any icon is laned, and stays put otherwi
     if not ok then error(err, 0) end
 end)
 
--- ===================================== adaptive lane sides at the edges ==
+-- ======================= LaneSide pattern, room-limited lanes, flip rule ==
 
 local function moveBar(point, x, y)
     Display.cfg.point, Display.cfg.relPoint, Display.cfg.x, Display.cfg.y = point, point, x, y
     Display:ApplyPosition()
 end
 
-local function feed3(now)
-    return { row("SdA", now + 30), row("SdB", now + 30.1), row("SdC", now + 30.2) }
+--- Every icon's perpendicular offset (y on a horizontal bar, x on a vertical
+--- one) must be `steps[i] * laneStep`.
+local function expectOffsets(prefix, steps, vertical)
+    local step = laneStep(S.Height)
+    for i, m in ipairs(steps) do
+        local x, y = offsets(prefix .. i)
+        near(vertical and x or y, m * step, prefix .. i .. " (" .. m .. " steps)")
+    end
 end
 
-test("A5: a bar against the TOP edge flips the lane sides; mid-screen and bottom are unchanged",
+--- Stub UIParent's size for `body` (instance overrides, always removed):
+--- the bar rect stays real, so a bar anchored at the BOTTOM / LEFT edge
+--- has no room below / left and exactly the stubbed room above / right.
+local function withScreen(w, h, body)
+    if w then UIParent.GetWidth = function() return w end end
+    if h then UIParent.GetHeight = function() return h end end
+    local ok, err = pcall(body)
+    UIParent.GetWidth, UIParent.GetHeight = nil, nil
+    if not ok then error(err, 0) end
+end
+
+--- The stubbed screen size that leaves a 24 px bar centred 12 px from the
+--- edge (anchored at the bottom/left, offset `by`) room for exactly `n` lane
+--- steps on the far side, from the SAME formula the add-on uses
+--- (TM.lanesFit: k <= (distance - iconSize/2) / step).
+local function screenFor(n, by)
+    local ih = S.Height
+    local centre = (by or 0) + ih * 0.5
+    return centre + ih * 0.5 + n * laneStep(ih) + 0.5
+end
+
+local PATTERNS = {
+    up   = { 0, 1, 2, 3, 3 },
+    both = { 0, 1, -1, 2, 2 },
+    down = { 0, -1, -2, -3, -3 },
+}
+
+test("A5: LaneSide defaults to 'up' -- every non-zero lane is above", function()
+    Display:Init()
+    local now = 63000
+    assertEquals("up", Settings:GetDefault("Cooldown", "LaneSide"))
+    assertEquals("up", Settings:Get("Cooldown", "LaneSide"))
+    assertEquals("up", S.LaneSide)
+    Display:Reset()
+    Display:Update({}, now - 1)
+    Display:Update(feedN(now, 5, "Up"), now)
+    assertFalse(Display._lanesFlip, "mid-screen: no flip")
+    expectOffsets("Up", PATTERNS.up)
+    for i = 1, 5 do
+        local _, y = offsets("Up" .. i)
+        assertTrue(y >= -1e-3, "Up" .. i .. " is never below the bar")
+    end
+    Display:Update({}, now + 1)
+end)
+
+for _, side in ipairs({ "up", "both", "down" }) do
+    test("A5: LaneSide '" .. side .. "' offsets, horizontal and vertical", withSide(side, function()
+        local now = 63100
+        Display:Reset()
+        Display:Update({}, now - 1)
+        Display:Update(feedN(now, 5, "Pt"), now)
+        expectOffsets("Pt", PATTERNS[side])
+        Settings:Set("Cooldown", "Vertical", true)
+        local ok, err = pcall(function()
+            Display:Update(feedN(now, 5, "Pt"), now)
+            expectOffsets("Pt", PATTERNS[side], true)
+            for i = 1, 5 do
+                local _, y = offsets("Pt" .. i)
+                assertTrue(math.abs(y - TM.pos(30, S.Width, S.Height, S.Max, S.Loga)) < 2,
+                    "the axis rides y")
+            end
+        end)
+        Settings:Reset("Cooldown", "Vertical")
+        Display:Update({}, now + 1)
+        if not ok then error(err, 0) end
+    end))
+end
+
+test("A5: an invalid LaneSide behaves as 'up'", function()
+    Display:Init()
+    local now = 63200
+    Display:Reset()
+    local ok, err = pcall(function()
+        for _, bad in ipairs({ "sideways", "", "UP", 5, true }) do
+            Display:SetLaneSide(bad)
+            assertEquals("up", S.LaneSide, tostring(bad) .. " -> up")
+            Display:Update({}, now - 1)
+            Display:Update(feedN(now, 5, "Bd"), now)
+            expectOffsets("Bd", PATTERNS.up)
+        end
+        Display:SetLaneSide(nil)
+        assertEquals("up", S.LaneSide)
+        -- Through the store too.
+        Settings:Set("Cooldown", "LaneSide", "sideways")
+        assertEquals("up", S.LaneSide)
+    end)
+    Settings:Reset("Cooldown", "LaneSide")
+    Display:SetLaneSide("up")
+    Display:Update({}, now + 1)
+    if not ok then error(err, 0) end
+end)
+
+test("A5: lanes never go beyond the room (0/1/2/3 steps), 'up'", function()
+    Display:Init()
+    local now = 63300
+    local step = laneStep(S.Height)
+    local ok, err = pcall(function()
+        for n = 0, 3 do
+            withScreen(nil, screenFor(n), function()
+                moveBar("BOTTOM", 0, 0)
+                assertEquals(n, TM.lanesFit(screenFor(n) - S.Height * 0.5, S.Height, step),
+                    "the formula says room for " .. n)
+                assertEquals(n, Display._roomPos, "cached room above")
+                assertEquals(0, Display._roomNeg, "cached room below")
+                assertFalse(Display._lanesFlip, "the other side fits nothing more")
+                Display:Update({}, now - 1)
+                Display:Update(feedN(now, 6, "Rm"), now)
+                for i = 1, 6 do
+                    local lane = math.min(i - 1, n)
+                    local _, y = offsets("Rm" .. i)
+                    near(y, lane * step, "n=" .. n .. " icon " .. i)
+                    assertTrue(y <= n * step + 1e-3 and y >= -1e-3,
+                        "no icon beyond the room (n=" .. n .. ")")
+                    assertEquals(lane, slotOf("Rm" .. i)._cl)
+                end
+                Display:Update({}, now + 1)
+            end)
+        end
+    end)
+    Display:Reset()
+    if not ok then error(err, 0) end
+end)
+
+test("A5: room clamps 'both' and 'down' too (unavailable lanes are skipped, overflow takes the highest available)",
 function()
     Display:Init()
-    local now = 62400
-    local step = laneStep(S.Height)
-    Display:Update({}, now - 1)
+    local now = 63400
+    local cases = {
+        { "both", 0, { 0, 0, 0, 0, 0 } },
+        { "both", 1, { 0, 1, 1, 1, 1 } },
+        { "both", 2, { 0, 1, 2, 2, 2 } },      -- lane 2 (below) has no room: lane 3 (+2) is used
+        { "both", 3, { 0, 1, 2, 2, 2 } },
+        { "down", 0, { 0, 0, 0, 0, 0 } },
+        { "down", 2, { 0, 1, 2, 2, 2 } },      -- nothing below: flipped up, clamped to 2
+        { "down", 3, { 0, 1, 2, 3, 3 } },
+    }
     local ok, err = pcall(function()
+        for _, c in ipairs(cases) do
+            local side, n, want = c[1], c[2], c[3]
+            Settings:Set("Cooldown", "LaneSide", side)
+            withScreen(nil, screenFor(n), function()
+                moveBar("BOTTOM", 0, 0)
+                Display:Update({}, now - 1)
+                Display:Update(feedN(now, 5, "Cl"), now)
+                expectOffsets("Cl", want)
+                Display:Update({}, now + 1)
+            end)
+        end
+    end)
+    Settings:Reset("Cooldown", "LaneSide")
+    Display:Reset()
+    if not ok then error(err, 0) end
+end)
+
+test("A5: with no room on either side every icon overflows to lane 0, for all patterns", function()
+    Display:Init()
+    local now = 63500
+    local ok, err = pcall(function()
+        for _, side in ipairs({ "up", "both", "down" }) do
+            Settings:Set("Cooldown", "LaneSide", side)
+            withScreen(nil, screenFor(0), function()
+                moveBar("BOTTOM", 0, 0)
+                assertEquals(0, Display._roomPos); assertEquals(0, Display._roomNeg)
+                assertFalse(Display._lanesFlip)
+                Display:Update({}, now - 1)
+                Display:Update(feedN(now, 6, "Zr"), now)
+                for i = 1, 6 do
+                    local _, y = offsets("Zr" .. i)
+                    near(y, 0, side .. " icon " .. i)
+                    assertEquals(0, slotOf("Zr" .. i)._cl)
+                end
+                Display:Update({}, now + 1)
+            end)
+        end
+    end)
+    Settings:Reset("Cooldown", "LaneSide")
+    Display:Reset()
+    if not ok then error(err, 0) end
+end)
+
+test("A5: flip rule -- the preferred side flips only when the other side fits STRICTLY more (min(3, steps))",
+function()
+    Display:Init()
+    local now = 63600
+    local ok, err = pcall(function()
+        -- Room above / below as (pos, neg), bar anchored `by` px above the bottom.
+        local function run(side, by, posSteps, want, flip)
+            Settings:Set("Cooldown", "LaneSide", side)
+            withScreen(nil, screenFor(posSteps, by), function()
+                moveBar("BOTTOM", 0, by)
+                assertEquals(flip, Display._lanesFlip,
+                    side .. " pos=" .. Display._roomPos .. " neg=" .. Display._roomNeg)
+                Display:Update({}, now - 1)
+                Display:Update(feedN(now, 5, "Fl"), now)
+                expectOffsets("Fl", want)
+                Display:Update({}, now + 1)
+            end)
+        end
+        local step = laneStep(S.Height)
+        -- by = 26.5 -> room for 1 step below; screenFor(1/2) -> 1/2 above.
+        run("up",   step + 0.5, 1, { 0, 1, 1, 1, 1 },       false)   -- 1 vs 1: equal
+        run("down", step + 0.5, 1, { 0, -1, -1, -1, -1 },   false)   -- 1 vs 1: equal
+        run("up",   step + 0.5, 2, { 0, 1, 2, 2, 2 },       false)   -- more above: stay
+        run("down", step + 0.5, 2, { 0, 1, 2, 2, 2 },       true)    -- 2 above vs 1 below: flip
+        run("up",   step + 0.5, 0, { 0, -1, -1, -1, -1 },   true)    -- 0 above vs 1 below: flip
+        -- Both sides beyond 3: capped compare, equal -> no flip.
+        run("down", 5 * step + 0.5, 3, { 0, -1, -2, -3, -3 }, false)
+        run("up",   5 * step + 0.5, 3, { 0, 1, 2, 3, 3 },     false)
+    end)
+    Settings:Reset("Cooldown", "LaneSide")
+    Display:Reset()
+    if not ok then error(err, 0) end
+end)
+
+test("A5: on the real screen -- mid: unchanged; against the top or bottom edge the sides flip", function()
+    Display:Init()
+    local now = 63700
+    local ok, err = pcall(function()
+        local function run(side, point, y, want, flip)
+            Settings:Set("Cooldown", "LaneSide", side)
+            moveBar(point, 0, y)
+            assertEquals(flip, Display._lanesFlip, side .. " at " .. point .. " " .. y)
+            Display:Update({}, now - 1)
+            Display:Update(feedN(now, 5, "Ed"), now)
+            expectOffsets("Ed", want)
+            Display:Update({}, now + 1)
+        end
         Display:Reset()
-        assertFalse(Display._lanesFlip, "mid-screen: lane 1 above")
-        Display:Update(feed3(now), now)
-        local _, y1 = offsets("SdB"); near(y1, step, "mid: lane 1 above")
-        local _, y2 = offsets("SdC"); near(y2, -step, "mid: lane 2 below")
-        -- Drag the bar against the top edge: the sides flip on the next frame,
-        -- evaluated at the move (no per-frame read).
-        moveBar("TOP", 0, -5)
-        assertTrue(Display._lanesFlip, "5 px from the top: not enough room for a lane")
-        Display:Motion(now + 0.01)
-        _, y1 = offsets("SdB"); near(y1, -step, "top: lane 1 below")
-        _, y2 = offsets("SdC"); near(y2, step, "top: lane 2 above")
-        -- Just enough room above (a full step plus the frame): not flipped.
-        moveBar("TOP", 0, -(step + 1))
-        assertFalse(Display._lanesFlip, "room for one step: unchanged")
-        -- The bottom edge never flips (lane 1 is above, room is plenty).
-        moveBar("BOTTOM", 0, 5)
-        assertFalse(Display._lanesFlip, "bottom edge: lane 1 above is fine")
-        Display:Motion(now + 0.02)
-        _, y1 = offsets("SdB"); near(y1, step)
+        run("up",   "CENTER", -150, PATTERNS.up,   false)
+        run("both", "CENTER", -150, PATTERNS.both, false)
+        run("down", "CENTER", -150, PATTERNS.down, false)
+        run("up",   "TOP", -5, PATTERNS.down, true)             -- nothing above: lanes go below
+        assertEquals(0, Display._roomPos)
+        run("both", "TOP", -5, { 0, -1, -2, -2, -2 }, true)     -- lane 2 would be above: skipped
+        run("down", "TOP", -5, PATTERNS.down, false)
+        run("down", "BOTTOM", 5, PATTERNS.up, true)             -- nothing below: lanes go above
+        run("up",   "BOTTOM", 5, PATTERNS.up, false)
         -- A drag ends through SavePosition: it re-evaluates too.
+        Settings:Set("Cooldown", "LaneSide", "up")
+        moveBar("CENTER", 0, -150)
+        assertFalse(Display._lanesFlip)
         Display.anchor:ClearAllPoints()
         Display.anchor:SetPoint("TOP", UIParent, "TOP", 0, -3)
         Display:SavePosition(Display.anchor)
         assertTrue(Display._lanesFlip, "SavePosition (drag stop) re-evaluates")
     end)
+    Settings:Reset("Cooldown", "LaneSide")
     Display:Reset()
-    Display:Update({}, now + 1)
     if not ok then error(err, 0) end
 end)
 
-test("A5: a vertical bar against the RIGHT edge flips lane 1 to the left", function()
+test("A5: a vertical bar -- room above/right is the right side; flip and clamp on x", function()
     Display:Init()
-    local now = 62500
-    local step = laneStep(S.Height)
-    Display:Update({}, now - 1)
+    local now = 63800
     Settings:Set("Cooldown", "Vertical", true)
     local ok, err = pcall(function()
         Display:Reset()
-        assertFalse(Display._lanesFlip)
-        Display:Update(feed3(now), now)
-        local x1 = offsets("SdB"); near(x1, step, "mid: lane 1 right")
+        assertFalse(Display._lanesFlip, "mid-screen")
+        -- Against the RIGHT edge: nothing to the right -> lanes go left.
+        Settings:Set("Cooldown", "LaneSide", "up")
         moveBar("RIGHT", -5, 0)
-        assertTrue(Display._lanesFlip, "5 px from the right edge")
-        Display:Motion(now + 0.01)
-        x1 = offsets("SdB"); near(x1, -step, "right edge: lane 1 left")
-        local x2 = offsets("SdC"); near(x2, step, "right edge: lane 2 right")
-        -- The left edge never flips a right-hand lane 1.
+        assertEquals(0, Display._roomPos)
+        assertTrue(Display._lanesFlip)
+        Display:Update({}, now - 1)
+        Display:Update(feedN(now, 5, "Vr"), now)
+        expectOffsets("Vr", PATTERNS.down, true)
+        Display:Update({}, now + 1)
+        -- 'both' at the right edge: lane 2 (right) is skipped, lane 3 is 2 to the left.
+        Settings:Set("Cooldown", "LaneSide", "both")
+        Display:Update(feedN(now, 5, "Vr"), now)
+        expectOffsets("Vr", { 0, -1, -2, -2, -2 }, true)
+        Display:Update({}, now + 1)
+        -- Against the LEFT edge: 'up' (right) is fine.
+        Settings:Set("Cooldown", "LaneSide", "up")
         moveBar("LEFT", 5, 0)
         assertFalse(Display._lanesFlip)
+        Display:Update(feedN(now, 5, "Vr"), now)
+        expectOffsets("Vr", PATTERNS.up, true)
+        Display:Update({}, now + 1)
+        -- Room clamp on x: n steps to the right, nothing to the left.
+        local step = laneStep(S.Height)
+        for n = 0, 3 do
+            withScreen(screenFor(n), nil, function()
+                moveBar("LEFT", 0, 0)
+                assertEquals(n, Display._roomPos)
+                assertEquals(0, Display._roomNeg)
+                Display:Update(feedN(now, 6, "Vc"), now)
+                for i = 1, 6 do
+                    local x = offsets("Vc" .. i)
+                    near(x, math.min(i - 1, n) * step, "n=" .. n .. " icon " .. i)
+                end
+                Display:Update({}, now + 1)
+            end)
+        end
     end)
     Settings:Reset("Cooldown", "Vertical")
+    Settings:Reset("Cooldown", "LaneSide")
     Display:Reset()
-    Display:Update({}, now + 1)
     if not ok then error(err, 0) end
 end)
 
-test("A5: an icon-size change re-evaluates the room (a bigger step flips a bar that had room)",
-function()
+test("A5: an icon-size change re-evaluates the room (a bigger step fits fewer lanes)", function()
     Display:Init()
-    local now = 62600
+    local now = 63900
     Display:Update({}, now - 1)
     local ok, err = pcall(function()
-        moveBar("TOP", 0, -(laneStep(S.Height) + 4))
-        assertFalse(Display._lanesFlip, "room for a 24 px icon step")
+        moveBar("TOP", 0, -30)                  -- bar centre 42 px below the top edge
+        local ih, step = S.Height, laneStep(S.Height)
+        assertEquals(TM.lanesFit(42, ih, step), Display._roomPos)
+        assertEquals(1, Display._roomPos)
         Settings:Set("Cooldown", "IconSizeOn", true)
         Settings:Set("Cooldown", "IconSize", 60)
-        assertTrue(Display._lanesFlip, "a 62 px step no longer fits above")
+        assertEquals(TM.lanesFit(42, 60, laneStep(60)), Display._roomPos)
+        assertEquals(0, Display._roomPos, "a 62 px step no longer fits above")
     end)
     Settings:Reset("Cooldown", "IconSize")
     Settings:Reset("Cooldown", "IconSizeOn")
     Display:Reset()
     Display:Update({}, now + 1)
+    if not ok then error(err, 0) end
+end)
+
+test("A5: room-limited lanes allocate nothing per frame (GC stopped, flipped 'both' near the top edge)",
+function()
+    Display:Init()
+    if type(collectgarbage) ~= "function" then
+        print("[ux] collectgarbage absent: the allocation test is skipped")
+        return
+    end
+    local now = 64000
+    local ok, err = pcall(function()
+        Settings:Set("Cooldown", "LaneSide", "both")
+        moveBar("TOP", 0, -5)
+        assertTrue(Display._lanesFlip)
+        Display:Update({}, now - 1)
+        local feed = {}
+        for i = 1, 8 do feed[i] = row("GcRm" .. i, now + 30 + i * 0.05) end
+        feed[9] = row("GcRm9", now + 120)
+        feed[10] = row("GcRm10", now + 250)
+        Display:Update(feed, now)
+        for i = 1, 50 do Display:Motion(now + i / 165) end
+        collectgarbage("collect")
+        collectgarbage("stop")
+        local before = collectgarbage("count")
+        local frames = 2000
+        for i = 1, frames do Display:Motion(now + 0.3 + i / 1650) end
+        local after = collectgarbage("count")
+        collectgarbage("restart")
+        print(string.format("[ux] room-limited lanes: %d frames x 10 icons: %.3f bytes/frame",
+            frames, (after - before) * 1024 / frames))
+        assertEquals(0, after - before, "no table, closure or string per motion frame")
+    end)
+    collectgarbage("restart")
+    Settings:Reset("Cooldown", "LaneSide")
+    Display:Reset()
+    Display:Update({}, now + 5)
     if not ok then error(err, 0) end
 end)

@@ -531,3 +531,54 @@ function()
     assertEquals("a", S:Get("UxSel", "pick"))
     assertEquals("A", w.caption:GetText())
 end)
+
+test("SEL: the per-row reset icon repaints the caption with the default's label",
+function()
+    S:Register("UxSelReset", { pick = "b", flag = false })
+    local parent = CreateFrame("Frame", nil, UIParent)
+    parent:SetSize(600, 100)
+    local w = W.SEL(parent, { module = "UxSelReset", key = "pick",
+        label = "Pick", width = 400,
+        items = { { value = "a", label = "Alpha" },
+            { value = "b", label = "Beta" } } })
+    S:Set("UxSelReset", "pick", "a")
+    w.refresh()
+    assertEquals("Alpha", w.caption:GetText())
+    w.resetBtn:GetScript("OnClick")(w.resetBtn)
+    assertEquals("b", S:Get("UxSelReset", "pick"))
+    assertEquals("Beta", w.caption:GetText(), "the caption shows the default")
+    -- Other kinds still reset and repaint once, nothing breaks.
+    local c = W.CHK(parent, { module = "UxSelReset", key = "flag",
+        label = "Flag", width = 300 })
+    S:Set("UxSelReset", "flag", true)
+    c.refresh()
+    assertEquals(true, c.obj:GetChecked())
+    c.resetBtn:GetScript("OnClick")(c.resetBtn)
+    assertEquals(false, c.obj:GetChecked())
+    -- A kind with no refresh is skipped, not an error.
+    local saved = c.refresh
+    c.refresh = nil
+    c.resetBtn:GetScript("OnClick")(c.resetBtn)
+    c.refresh = saved
+end)
+
+test("SEL: the section reset button repaints the captions of its rows", function()
+    local page = openTestPage(function(b)
+        b.Section("Pickers", function(s)
+            s.SEL({ module = "UxSelReset", key = "pick", label = "Pick",
+                items = { { value = "a", label = "Alpha" },
+                    { value = "b", label = "Beta" } } })
+        end, { module = "UxSelReset", keys = { "pick" } })
+    end)
+    local sec = page.sections[1]
+    S:Set("UxSelReset", "pick", "a")
+    sec.widgets[1].refresh()
+    assertEquals("Alpha", sec.widgets[1].caption:GetText())
+    local rb = sec.bar.recycle
+    rb:GetScript("OnClick")(rb)
+    assertEquals("b", S:Get("UxSelReset", "pick"))
+    assertEquals("Beta", sec.widgets[1].caption:GetText(),
+        "the section reset repaints the SEL caption")
+    dropTestPage()
+    O:Close()
+end)
