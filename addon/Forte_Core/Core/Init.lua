@@ -117,6 +117,39 @@ function FX.PrintHelp()
     end
 end
 
+--- The two plain summary lines at the top of `/fx status`, from facts the
+--- add-on already holds (no client reads): the enabled-module count, the
+--- recorded Lua error count (the list /fx errors shows), and the cached
+--- SecretState answer. Every source is nil-safe; a missing one drops its
+--- clause/line instead of guessing.
+function FX.PrintStatusSummary()
+    local running = 0
+    for _, name in ipairs(FX._moduleOrder) do
+        if FX._enabledModules[name] then running = running + 1 end
+    end
+    local errs
+    local store = FX.Errors and type(FX.db) == "table" and FX.db.errors
+    if type(store) == "table" and type(store.list) == "table" then
+        errs = #store.list
+    end
+    if errs then
+        FX.Print(string.format(
+            "Summary: %d modules running, %d Lua errors recorded (/fx errors).",
+            running, errs))
+    else
+        FX.Print(string.format("Summary: %d modules running.", running))
+    end
+    local ss = FX.SecretState
+    if type(ss) == "table" then
+        local limited = ss.cooldownsSecret == true or ss.aurasSecret == true
+        local known = ss.cooldownsSecret == false or ss.aurasSecret == false
+        if limited or known then
+            FX.Print("Reading cooldowns and auras: "
+                .. (limited and "limited in combat" or "normal"))
+        end
+    end
+end
+
 function FX.OnSlash(msg)
     -- Let the cooldown module claim its subcommands (/fx lock|unlock|reset). It returns
     -- true only for commands it owns; nil for everything else. Checked before our own
@@ -135,6 +168,7 @@ function FX.OnSlash(msg)
         return
     end
     if msg == "status" then
+        FX.PrintStatusSummary()
         FX.Print(string.format("%s | class=%s | Forever=%s | modules=%d",
             FX.CONST.VERSION, tostring(FX._playerClass), tostring(FX.Compat.IS_FOREVER), #FX._moduleOrder))
         for _, name in ipairs(FX._moduleOrder) do

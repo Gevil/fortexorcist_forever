@@ -45,6 +45,8 @@ W.C = {
     CHK_SZ = 14, SWATCH_SZ = 14, ICON_W = 12, ICON_GAP = 4,
     LABEL_INSET = 8, LABEL_COL_RATIO = 0.38, TIPS_INSET = 12,
     SECTION_H = 22, SECTION_PAD = 6,
+    -- Picker (SEL) value button: plate tint and the width kept for the 'v'.
+    SEL_ART = { 0.22, 0.24, 0.34, 0.95 }, SEL_ARROW_W = 22,
     -- Checkbox-first rows: the box sits CHK_X from the row's left edge, the
     -- label starts CHK_GAP after it.
     CHK_X = 2, CHK_GAP = 6,
@@ -648,7 +650,9 @@ function W.SEL(parent, spec)
     art:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
     art:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
     art:SetTexture(TEX .. "Aluminium")
-    art:SetVertexColor(0.13, 0.14, 0.20, 0.95)
+    -- Button look (the BTN row's Aluminium plate, a little dimmer) plus a
+    -- 'v' at the right end: the value reads as a control you can click.
+    art:SetVertexColor(C.SEL_ART[1], C.SEL_ART[2], C.SEL_ART[3], C.SEL_ART[4])
 
     local preview
     if spec.preview == "texture" then
@@ -659,9 +663,23 @@ function W.SEL(parent, spec)
     local caption = W.fontString(btn, "GameFontHighlightSmall", "", C.GREY)
     caption:SetJustifyH("LEFT")
     caption:SetPoint("LEFT", btn, "LEFT", preview and 28 or 6, 0)
-    caption:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+    caption:SetPoint("RIGHT", btn, "RIGHT", -C.SEL_ARROW_W, 0)
     clipOneLine(caption)
     w.caption = caption
+    -- Plain ASCII 'v' (atlas markup measures 0x0 in the sim and the shipped
+    -- font is not guaranteed to hold arrow glyphs; the section bar's '+'/'-'
+    -- is the same idiom). A hairline divider sets it apart from the value.
+    local divider = btn:CreateTexture(nil, "BORDER")
+    divider:SetTexture(TEX .. "Aluminium")
+    divider:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -C.SEL_ARROW_W + 2, -2)
+    divider:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -C.SEL_ARROW_W + 2, 2)
+    divider:SetWidth(1)
+    divider:SetVertexColor(C.SECTION_EDGE[1], C.SECTION_EDGE[2],
+        C.SECTION_EDGE[3], C.SECTION_EDGE[4])
+    local arrow = W.fontString(btn, "GameFontHighlightSmall", "v", C.GOLD)
+    arrow:SetJustifyH("CENTER")
+    arrow:SetPoint("RIGHT", btn, "RIGHT", -(C.SEL_ARROW_W - 6) / 2, 0)
+    w.arrow, w.arrowDivider = arrow, divider
 
     -- ---- the popup (built on first open, parented to the window) -------
     local popup, popupItems

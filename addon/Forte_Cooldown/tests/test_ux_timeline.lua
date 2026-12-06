@@ -565,3 +565,132 @@ function()
     near(tx2, tx); near(ty2, ty)
     Display:Update({}, now + 1)
 end)
+
+-- ============================================== caption vs lane icons ==
+
+test("A5: the caption steps aside while any icon is laned, and stays put otherwise", function()
+    Display:Init()
+    local now = 62300
+    Display:Update({}, now - 1)
+    Display:SetLocked(false)
+    local ok, err = pcall(function()
+        assertTrue(Display.title:IsShown(), "unlocked, nothing laned: the caption shows")
+        local p, rel, rp, x, y = Display.title:GetPoint()
+        -- Lane 0 icons only (well apart): still shown.
+        Display:Update({ row("CaA", now + 10), row("CaB", now + 120) }, now)
+        assertTrue(Display.title:IsShown(), "lane-0 icons never reach the caption")
+        -- Two icons that collide: lane 1 is where the caption sits -> hidden.
+        Display:Update({ row("CaA", now + 30), row("CaB", now + 30.1) }, now)
+        assertEquals(1, slotOf("CaB")._cl)
+        assertFalse(Display.title:IsShown(),
+            "with a lane-1 icon present the caption does not overlap it")
+        -- The crowd leaves: the caption returns, exactly where it was.
+        Display:Update({ row("CaA", now + 30) }, now + 0.1)
+        assertTrue(Display.title:IsShown())
+        local p2, rel2, rp2, x2, y2 = Display.title:GetPoint()
+        assertEquals(p, p2); assertTrue(rel == rel2); assertEquals(rp, rp2)
+        near(x2, x); near(y2, y)
+        -- Locked: never shown, laned or not.
+        Display:SetLocked(true)
+        assertFalse(Display.title:IsShown())
+        Display:Update({ row("CaA", now + 30), row("CaB", now + 30.1) }, now + 0.2)
+        assertFalse(Display.title:IsShown())
+    end)
+    Display:SetLocked(true)
+    Display:Update({}, now + 1)
+    if not ok then error(err, 0) end
+end)
+
+-- ===================================== adaptive lane sides at the edges ==
+
+local function moveBar(point, x, y)
+    Display.cfg.point, Display.cfg.relPoint, Display.cfg.x, Display.cfg.y = point, point, x, y
+    Display:ApplyPosition()
+end
+
+local function feed3(now)
+    return { row("SdA", now + 30), row("SdB", now + 30.1), row("SdC", now + 30.2) }
+end
+
+test("A5: a bar against the TOP edge flips the lane sides; mid-screen and bottom are unchanged",
+function()
+    Display:Init()
+    local now = 62400
+    local step = laneStep(S.Height)
+    Display:Update({}, now - 1)
+    local ok, err = pcall(function()
+        Display:Reset()
+        assertFalse(Display._lanesFlip, "mid-screen: lane 1 above")
+        Display:Update(feed3(now), now)
+        local _, y1 = offsets("SdB"); near(y1, step, "mid: lane 1 above")
+        local _, y2 = offsets("SdC"); near(y2, -step, "mid: lane 2 below")
+        -- Drag the bar against the top edge: the sides flip on the next frame,
+        -- evaluated at the move (no per-frame read).
+        moveBar("TOP", 0, -5)
+        assertTrue(Display._lanesFlip, "5 px from the top: not enough room for a lane")
+        Display:Motion(now + 0.01)
+        _, y1 = offsets("SdB"); near(y1, -step, "top: lane 1 below")
+        _, y2 = offsets("SdC"); near(y2, step, "top: lane 2 above")
+        -- Just enough room above (a full step plus the frame): not flipped.
+        moveBar("TOP", 0, -(step + 1))
+        assertFalse(Display._lanesFlip, "room for one step: unchanged")
+        -- The bottom edge never flips (lane 1 is above, room is plenty).
+        moveBar("BOTTOM", 0, 5)
+        assertFalse(Display._lanesFlip, "bottom edge: lane 1 above is fine")
+        Display:Motion(now + 0.02)
+        _, y1 = offsets("SdB"); near(y1, step)
+        -- A drag ends through SavePosition: it re-evaluates too.
+        Display.anchor:ClearAllPoints()
+        Display.anchor:SetPoint("TOP", UIParent, "TOP", 0, -3)
+        Display:SavePosition(Display.anchor)
+        assertTrue(Display._lanesFlip, "SavePosition (drag stop) re-evaluates")
+    end)
+    Display:Reset()
+    Display:Update({}, now + 1)
+    if not ok then error(err, 0) end
+end)
+
+test("A5: a vertical bar against the RIGHT edge flips lane 1 to the left", function()
+    Display:Init()
+    local now = 62500
+    local step = laneStep(S.Height)
+    Display:Update({}, now - 1)
+    Settings:Set("Cooldown", "Vertical", true)
+    local ok, err = pcall(function()
+        Display:Reset()
+        assertFalse(Display._lanesFlip)
+        Display:Update(feed3(now), now)
+        local x1 = offsets("SdB"); near(x1, step, "mid: lane 1 right")
+        moveBar("RIGHT", -5, 0)
+        assertTrue(Display._lanesFlip, "5 px from the right edge")
+        Display:Motion(now + 0.01)
+        x1 = offsets("SdB"); near(x1, -step, "right edge: lane 1 left")
+        local x2 = offsets("SdC"); near(x2, step, "right edge: lane 2 right")
+        -- The left edge never flips a right-hand lane 1.
+        moveBar("LEFT", 5, 0)
+        assertFalse(Display._lanesFlip)
+    end)
+    Settings:Reset("Cooldown", "Vertical")
+    Display:Reset()
+    Display:Update({}, now + 1)
+    if not ok then error(err, 0) end
+end)
+
+test("A5: an icon-size change re-evaluates the room (a bigger step flips a bar that had room)",
+function()
+    Display:Init()
+    local now = 62600
+    Display:Update({}, now - 1)
+    local ok, err = pcall(function()
+        moveBar("TOP", 0, -(laneStep(S.Height) + 4))
+        assertFalse(Display._lanesFlip, "room for a 24 px icon step")
+        Settings:Set("Cooldown", "IconSizeOn", true)
+        Settings:Set("Cooldown", "IconSize", 60)
+        assertTrue(Display._lanesFlip, "a 62 px step no longer fits above")
+    end)
+    Settings:Reset("Cooldown", "IconSize")
+    Settings:Reset("Cooldown", "IconSizeOn")
+    Display:Reset()
+    Display:Update({}, now + 1)
+    if not ok then error(err, 0) end
+end)

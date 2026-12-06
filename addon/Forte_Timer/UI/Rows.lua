@@ -130,6 +130,16 @@ end
 local TEXT_FLAGS = "OUTLINE"
 local HEADER_GREY = 0.92
 
+--- The alpha of the header frame for a group frame alpha `top`: full for any
+--- group at least as visible as NormalAlpha (so the faded non-target groups
+--- keep a readable header), falling with the ramp below that, so a group
+--- that fades out takes its header with it.
+local function headAlpha(top, o)
+    local n = o.normalAlpha or FX.Timer.Skin.NormalAlpha
+    if n <= 0 or top >= n then return 1 end
+    return top / n
+end
+
 --- Time-column width estimate (characters x size x 0.55), used ONLY while the
 --- font is pending and a row has no earlier good measure.
 local function estimateTextWidth(text, size)
@@ -595,7 +605,15 @@ function D:AcquireGroup(i)
         f:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
         f:SetBackdropBorderColor(bg[1], bg[2], bg[3], bg[4])
     end
-    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    -- B1: the header text lives on its OWN frame, a sibling of the group box
+    -- (child of the anchor, above the box's level), so the box's NormalAlpha
+    -- fade does not dim it. The label stays ANCHORED to the box, so it keeps
+    -- following the box, Flip and the growth direction. Its alpha is set
+    -- from the ramp value only when that changes (headAlpha).
+    local head = CreateFrame("Frame", nil, self.anchor)
+    head:SetFrameLevel(f:GetFrameLevel() + 2)
+    head:SetAllPoints(f)         -- a frame with no anchors draws nothing
+    local label = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     FX.Compat.ApplyFont(label, self.fontFile and skin.LabelFont[1],
         skin.LabelFont[2], TEXT_FLAGS, "GameFontHighlightSmall")
     label:SetTextColor(HEADER_GREY, HEADER_GREY, HEADER_GREY, 1)
@@ -607,7 +625,8 @@ function D:AcquireGroup(i)
     -- `_ax`/`_ay`/`_hy` are the anchoring the box was LAST anchored with, and
     -- `_sizeW`/`_sizeH` the box size, so the pass touches geometry on a layout
     -- change only (docs/perf.md §4 fix 3).
-    g = { frame = f, label = label, mark = mark, _key = nil, _bg = nil,
+    g = { frame = f, head = head, label = label, mark = mark, _key = nil,
+        _bg = nil,
         _labelText = nil, _labelSize = nil, _factor = nil, _ncol = nil,
         _ax = nil, _ay = nil, _hy = nil, _sizeW = nil, _sizeH = nil }
     self.groups[i] = g
@@ -1039,9 +1058,17 @@ function D:Update(links, n, options, skin)
             end
         end
         if not g.frame:IsShown() then g.frame:Show() end
+        if not g.head:IsShown() then g.head:Show() end
         if g._alpha ~= run.alpha then
             g._alpha = run.alpha
             g.frame:SetAlpha(run.alpha)
+        end
+        -- B1: the header text rides its own unfaded frame (see AcquireGroup);
+        -- its alpha follows the ramp but saturates at NormalAlpha.
+        local ha = headAlpha(run.alpha, o)
+        if g._hAlpha ~= ha then
+            g._hAlpha = ha
+            g.head:SetAlpha(ha)
         end
 
         -- the group label = the target name, above the box (:2060-2110); the
@@ -1168,6 +1195,7 @@ function D:Update(links, n, options, skin)
     for i = ng + 1, #self.groups do
         local g = self.groups[i]
         if g.frame:IsShown() then g.frame:Hide() end
+        if g.head:IsShown() then g.head:Hide() end
         if g.label:IsShown() then g.label:Hide() end
     end
     -- Down: the box runs from the pin (bar 1's top) to the stack's bottom, so
@@ -1479,6 +1507,11 @@ function D:MotionPass()
             g._alpha = top
             g.frame:SetAlpha(top)
         end
+        local ha = headAlpha(top, o)
+        if g._hAlpha ~= ha then
+            g._hAlpha = ha
+            g.head:SetAlpha(ha)
+        end
     end
 end
 
@@ -1515,6 +1548,7 @@ function D:RenderIdle()
         for i = 1, #self.groups do
             local g = self.groups[i]
             if g.frame:IsShown() then g.frame:Hide() end
+            if g.head:IsShown() then g.head:Hide() end
             if g.label:IsShown() then g.label:Hide() end
         end
     end

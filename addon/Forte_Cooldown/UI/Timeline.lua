@@ -799,6 +799,47 @@ function D:ApplyPosition()
     local cfg = self.cfg
     self.anchor:ClearAllPoints()
     self.anchor:SetPoint(cfg.point, UIParent, cfg.relPoint, cfg.x, cfg.y)
+    self:RefreshLaneSide()
+end
+
+--- A plain number from a frame-rect read, or nil (pcall'd: a secret or a
+--- missing rect must never raise; PlainOrNil as everywhere).
+local function rectNum(f, method)
+    local ok, v = pcall(f[method], f)
+    if not ok then return nil end
+    v = FX.Compat.PlainOrNil(v)
+    if type(v) ~= "number" then return nil end
+    return v
+end
+
+--- A5: which side of the bar lane 1 takes. Default: above (right of a
+--- vertical bar). When the room on that side of the bar (screen edge minus
+--- the bar's edge, in UIParent units) is smaller than one lane step AND the
+--- opposite side has more room, the sides flip (lane 1 below / left, lane 2
+--- above / right) and the cached boolean `self._lanesFlip` says so.
+--- Evaluated ONLY when the bar moves (ApplyPosition, SavePosition, Reset),
+--- the icon size / scale / orientation changes -- never per frame. An
+--- unreadable rect keeps the current answer.
+function D:RefreshLaneSide()
+    local f = self.anchor
+    if not f or not UIParent then return end
+    local l, b = rectNum(f, "GetLeft"), rectNum(f, "GetBottom")
+    local r, t = rectNum(f, "GetRight"), rectNum(f, "GetTop")
+    local sw, sh = rectNum(UIParent, "GetWidth"), rectNum(UIParent, "GetHeight")
+    local fs, ps = rectNum(f, "GetEffectiveScale"), rectNum(UIParent, "GetEffectiveScale")
+    if not (l and b and r and t and sw and sh and fs and ps and ps > 0) then
+        if self._lanesFlip == nil then self._lanesFlip = false end
+        return
+    end
+    local k = fs / ps                          -- frame units -> UIParent units
+    local step = (iconSize() + LANE_GAP) * k
+    local hi, lo                               -- room on the lane-1 side / the other side
+    if S.Vertical then
+        hi, lo = sw - r * k, l * k
+    else
+        hi, lo = sh - t * k, b * k
+    end
+    self._lanesFlip = (hi < step and lo > hi) and true or false
 end
 
 --- Snapshot the anchor's current anchoring after a native drag.
@@ -808,6 +849,22 @@ function D:SavePosition(f)
     if not point then return end
     local cfg = self.cfg
     cfg.point, cfg.relPoint, cfg.x, cfg.y = point, relPoint, x, y
+    self:RefreshLaneSide()
+end
+
+--- The caption ("Forte Cooldowns") shows only while the bar is unlocked AND
+--- no icon is laned (lane >= 1): lane 1 sits exactly where the caption does
+--- (just above the bar), so with laned icons present the caption steps aside
+--- (hidden) and returns when the crowd is gone. With no laned icon it stays
+--- exactly where it always was. Dirty-checked (`_titleOn`), set from SetLocked
+--- and from the motion pass; allocates nothing.
+function D:_SyncTitle()
+    if not self.title or not self.cfg then return end
+    local want = (not self.cfg.locked) and not self._anyLane
+    if self._titleOn ~= want then
+        self._titleOn = want
+        if want then self.title:Show() else self.title:Hide() end
+    end
 end
 
 --- Locked = mouse-off (no drag possible) and the title hidden.
@@ -841,11 +898,7 @@ function D:SetLocked(locked)
     -- out of the box.
     self.anchor:SetMovable(not locked)
     self.anchor:EnableMouse(true)
-    if not locked then
-        self.title:Show()
-    else
-        self.title:Hide()
-    end
+    self:_SyncTitle()
 end
 
 --- Default position, keeping the current lock state.
@@ -941,6 +994,7 @@ function D:_ResizeIconPools()
         p.tex:SetSize(ih, ih)
         p.spark:SetSize(ih * S.SparkScale, ih * S.SparkScale)
     end
+    self:RefreshLaneSide()          -- the step is the icon size + gap
 end
 
 --- Re-anchor the live splash / ready-pulse frames on the axis: a Width
@@ -1295,6 +1349,7 @@ function D:ApplyFrameFX()
     if not self.anchor then return end
     self.anchor:SetScale(FS.scale * FS.globalScale)
     self.anchor:SetAlpha(FS.alpha * FS.globalAlpha)
+    self:RefreshLaneSide()          -- the scale moves the frame's screen rect
 end
 
 --- The eight FrameStrata names (`SetFrameStrata`,
@@ -1358,6 +1413,7 @@ function D:SetVertical(on)
     self:InvalidateLayout()
     self:ReflowEffects()
     self:BuildTags()
+    self:RefreshLaneSide()
 end
 
 --- CD-35 `Flip`: the axis runs from the far end (right -> left, or top ->
@@ -2192,12 +2248,14 @@ end
 --- One icon's place (shared by the full pass and the motion pass): the
 --- anchor triple of the axis position `x` plus the lane's perpendicular
 --- step (LANE_SIDE[lane] * (iconSize() + LANE_GAP): one lane clears the
---- icon of the lane below it; + = above, right on a
---- vertical bar -- Flip mirrors only the axis, never the side). Dirty-checked
---- on (x, point, step).
+--- icon of the lane below it; + = above, right on a vertical bar, and the
+--- sign flips while `_lanesFlip` says the bar is too near that screen edge
+--- (RefreshLaneSide). Flip mirrors only the axis, never the side).
+--- Dirty-checked on (x, point, step).
 function D:_PlaceIcon(slot, x, lane)
     local point, ox, oy = axisPoint(x)
     local step = LANE_SIDE[lane] * (iconSize() + LANE_GAP)
+    if self._lanesFlip then step = -step end
     if S.Vertical then ox = ox + step else oy = oy + step end
     if slot._cx ~= x or slot._cp ~= point or slot._cs ~= step then
         slot._cx, slot._cp, slot._cs = x, point, step
@@ -2229,6 +2287,7 @@ function D:_AssignLanes(n)
         laneOrder[j + 1] = slot
     end
     for l = 0, LANE_MAX do laneEnd[l] = -math.huge end
+    local laned = false
     for i = 1, n do
         local slot = laneOrder[i]
         local x = slot._mx
@@ -2238,7 +2297,9 @@ function D:_AssignLanes(n)
         end
         laneEnd[lane] = x + ih
         slot._cl = lane
+        if lane > 0 then laned = true end
     end
+    self._anyLane = laned
     for i = n, 1, -1 do laneOrder[i] = nil end
 end
 
@@ -2593,6 +2654,7 @@ function D:Motion(now)
         slot._mx, slot._mv = TM.place(remaining, W, H, Max, Loga)
     end
     self:_AssignLanes(n)
+    self:_SyncTitle()
     for i = 1, n do
         local slot = slots[i]
         local x, v = slot._mx, slot._mv

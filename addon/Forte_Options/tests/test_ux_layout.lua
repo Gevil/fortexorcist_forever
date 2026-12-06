@@ -508,3 +508,26 @@ function()
     O:InvalidatePage("Advanced")
     O:Close()
 end)
+
+test("SEL: the value shows a 'v' arrow and a button plate; a click still opens the list",
+function()
+    S:Register("UxSel", { pick = "b" })
+    local parent = CreateFrame("Frame", nil, UIParent)
+    parent:SetSize(600, 100)
+    local w = W.SEL(parent, { module = "UxSel", key = "pick", label = "Pick",
+        width = 400, items = { { value = "a", label = "A" },
+            { value = "b", label = "B" } } })
+    assertNotNil(w.arrow, "the arrow element exists")
+    assertTrue(w.arrow:IsShown(), "and is shown")
+    assertEquals("v", w.arrow:GetText())
+    assertTrue(w.arrowDivider:IsShown())
+    -- The caption stops before the arrow: the whole button is still the
+    -- click target, the arrow is a child of it.
+    assertEquals(w.obj, w.arrow:GetParent())
+    w.obj:GetScript("OnClick")(w.obj)
+    assertNotNil(w.popup)
+    assertTrue(w.popup:IsShown(), "clicking the value opens the list")
+    w.popupItems[1]:GetScript("OnClick")()
+    assertEquals("a", S:Get("UxSel", "pick"))
+    assertEquals("A", w.caption:GetText())
+end)

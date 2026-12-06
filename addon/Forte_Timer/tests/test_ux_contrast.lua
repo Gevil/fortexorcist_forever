@@ -189,3 +189,71 @@ test("B1: a steady pass applies no font and no text colour", function()
     M.skin.NormalColor = saved
     cleanUp()
 end)
+
+-- ------------------------------------------- the header outside the fade --
+
+--- The alpha a string is actually drawn with below the anchor: its own alpha
+--- times every ancestor's, the anchor (the user's overall Alpha) excluded.
+local function effectiveBelowAnchor(fs)
+    local a = fs:GetAlpha()
+    local p = fs:GetParent()
+    while p and p ~= D.anchor do
+        a = a * p:GetAlpha()
+        p = p:GetParent()
+    end
+    return a
+end
+
+test("B1: the header stays readable while its group box is faded to NormalAlpha",
+function()
+    local o = ensureEnabled()
+    local base = GetTime()
+    withFixedClock(base, function()
+        Rows:Clear()
+        Rows:InsertFromCast("Serpent Sting", "Dummy-1", 30, base + 30, base, 1,
+            "TargetDebuff")
+        M:Draw()
+        local g = D.groups[1]
+        assertNotNil(g, "a group was drawn")
+        assertTrue(g.label:IsShown(), "the header shows")
+        local want = o.normalAlpha or M.skin.NormalAlpha
+        assertTrue(math.abs(g.frame:GetAlpha() - want) < 0.001,
+            "precondition: the box is faded to NormalAlpha, got "
+            .. g.frame:GetAlpha())
+        assertTrue(g.frame:GetAlpha() < 0.9, "the box really is faded")
+        assertTrue(effectiveBelowAnchor(g.label) >= 0.9,
+            "header effective alpha " .. effectiveBelowAnchor(g.label))
+        -- Steady passes do not touch it again.
+        local calls = 0
+        local realSet = g.head.SetAlpha
+        g.head.SetAlpha = function(self, ...)
+            calls = calls + 1
+            return realSet(self, ...)
+        end
+        for _ = 1, 10 do M:Draw() end
+        g.head.SetAlpha = nil
+        assertEquals(0, calls, "the header alpha is dirty-checked")
+    end)
+    cleanUp()
+end)
+
+test("B1: the header goes with its group (no orphan header)", function()
+    ensureEnabled()
+    local base = GetTime()
+    withFixedClock(base, function()
+        Rows:Clear()
+        Rows:InsertFromCast("Serpent Sting", "Dummy-1", 30, base + 30, base, 1,
+            "TargetDebuff")
+        M:Draw()
+        local g = D.groups[1]
+        assertTrue(g.label:IsShown() and g.head:IsShown())
+        Rows:Clear()
+        M:Draw()
+        assertFalse(g.frame:IsShown(), "the box is hidden")
+        assertFalse(g.head:IsShown(), "the header frame is hidden")
+        assertFalse(g.label:IsShown(), "the header text is hidden")
+        D:RenderIdle()
+        assertFalse(g.head:IsShown())
+    end)
+    cleanUp()
+end)
