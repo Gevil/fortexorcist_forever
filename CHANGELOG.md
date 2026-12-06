@@ -12,6 +12,14 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## [1.1.2] - 2026-12-06
+
+- **Cooldown bar: icons that finish together now spread UPWARD by default**, so they can no longer cover the Hunter swing bar that sits just below the cooldown bar. A new **Icon lanes** choice on the Cooldown page (Size and look) lets you pick Above the bar (default), Both sides, or Below the bar.
+- Lanes only use the room that exists on screen: near a screen edge they flip to the other side, and when there is no room at all the icons simply overlap instead of leaving the screen.
+- **Settings:** the reset icon on a dropdown row (Frame level, Icon lanes, Bar Font...) now updates the text shown in the dropdown; before, the value was reset but the old choice stayed on screen.
+
+---
+
 ## [1.1.1] - 2026-12-06
 
 Follow-up polish to 1.1.0.
