@@ -193,7 +193,8 @@ function()
             r.dummy.GetWidth = function() return 0 end
             M:Draw()
             assertEquals(good, r._goodW, "the 0 is not cached over the good width")
-            assertEquals(good, r._twWidth, "the column keeps the previous good width")
+            assertEquals(good + D.TIME_PAD, r._twWidth,
+                "the column keeps the previous good width (plus the pad)")
             assertTrue(r.timeFS:GetWidth() > 0, "the time column did not collapse")
 
             -- A row with NO earlier measure: an estimate, never 0, never cached.
@@ -214,7 +215,7 @@ function()
             -- ...and the next pass measures for real.
             M:Draw()
             assertEquals(good, r._goodW)
-            assertEquals(good, r._twWidth)
+            assertEquals(good + D.TIME_PAD, r._twWidth)
             assertNotNil(r._timeKey, "the text was set again")
         end)
         Rows:Clear()

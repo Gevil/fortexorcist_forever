@@ -128,6 +128,14 @@ end
 --- and the near-white header grey. Applied once when a pooled string is
 --- created, never per Update.
 local TEXT_FLAGS = "OUTLINE"
+
+--- Pixels added ONCE to the measured time column (the widest string of a group).
+--- The time string carries OUTLINE and the real client lays an outlined string
+--- out wider than the plain measure; at exactly the measured width the text
+--- wrapped at the colon and the 14 px bar showed "3:..." (owner report, real
+--- client build 1.1.x, after B1). smartSpace off keeps 0 (auto width).
+local TIME_PAD = 4
+D.TIME_PAD = TIME_PAD      -- read by tests/test_time_column.lua
 local HEADER_GREY = 0.92
 
 --- The alpha of the header frame for a group frame alpha `top`: full for any
@@ -690,7 +698,7 @@ function D:AcquireRow(i)
     local dummy = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     for _, fs in ipairs({ nameFS, timeFS, dummy }) do
         FX.Compat.ApplyFont(fs, self.fontFile and skin.Font[1], skin.Font[2],
-            fs ~= dummy and TEXT_FLAGS or nil, "GameFontHighlightSmall")
+            TEXT_FLAGS, "GameFontHighlightSmall")
     end
     -- B1: white text with an outline reads on every bar colour. The user's
     -- Normal colour (skin.NormalColor, default white) is applied by BindRow
@@ -702,6 +710,9 @@ function D:AcquireRow(i)
     timeFS:SetJustifyH("LEFT")
     timeFS:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, 0)
     timeFS:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 2, 0)
+    -- One line only: an overflow must clip, never wrap into a hidden 2nd line
+    -- (the real client prints "..." for it, see TIME_PAD).
+    if timeFS.SetWordWrap then timeFS:SetWordWrap(false) end
     dummy:SetJustifyH("LEFT")
     dummy:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, 0)
     dummy:Hide()
@@ -1171,7 +1182,11 @@ function D:Update(links, n, options, skin)
             end
             if w and w > usewidth then usewidth = w end
         end
-        if o.smartSpace == false then usewidth = 0 end
+        if o.smartSpace == false then
+            usewidth = 0
+        elseif usewidth > 0 then
+            usewidth = usewidth + TIME_PAD
+        end
 
         -- Up: bar 1 at the box bottom, each next one above. Down: bar 1 right
         -- under the label strip, each next one below (negative offsets from
