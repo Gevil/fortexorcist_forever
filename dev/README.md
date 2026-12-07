@@ -14,7 +14,7 @@ suites, a pixel beacon + text panel for screenshots, and a command queue. It is 
 | `DevCommands.lua` | `ForteDevCommands = { ... }`, rewritten by the host tool (see below) |
 | `Core.lua` | helpers (classifiers), `ForteDevDB`, the `/fxdev` dispatcher, DevCommands runner, event frame |
 | `Selftest.lua` | runner: `T.check / eq / truthy / falsy / skip / note / fail`, async `T.step / T.async`, `T.attach(key, table)` (extra plain data on the run), caps, combat arming |
-| `Suites/*.lua` | census, api, frames, persistence, data, errors, **motion** (`ooc`, async, last) and combat (`combat`) |
+| `Suites/*.lua` | census, api, frames, **textfit**, persistence, data, errors, **motion** (`ooc`, async, last) and combat (`combat`) |
 | `Suites/ApiList.lua` | **generated** by `python3 dev/gen_api_list.py` (`--check` = staleness test) |
 | `Beacon.lua`, `Panel.lua` | the screenshot surface |
 | `CdLog.lua` | the passive cooldown recorder (`/fxdev cdlog`, DevCommands `cdlog 600`), see below |
@@ -68,6 +68,40 @@ false or secret, or no value is readable. The pinned catalog declares the metric
 through `GetTicksPerSecond`) must be sanity-checked against the first live numbers. `idle script removed: no`
 after a demo stop is informational (real cooldowns keep the render script alive). Read the numbers with
 `scripts/fxdev.py sv dev --path runs.-1` after a `/reload`.
+
+## The `textfit` suite (Suites/TextFit.lua)
+
+Finds visible FontStrings the client truncates (the Spell Timer showed `3:...` for `3:12`: the real client lays an
+OUTLINEd string out wider than a plain one, so a string measured before the flag was set wrapped at the colon onto a
+second line the 14 px bar cannot show). The simulator lays text out differently, so only the real client can fail it.
+One check per ROOT frame, `textfit: <root>`: `timer` (`FX.Timer.Display.anchor`), `cooldown`
+(`FX.Cooldown.Display.anchor`), `swing` / `reminder` (`FX.Hunter.Swing.anchor` / `FX.Hunter.Reminder.anchor`),
+`splash` (`FX.Cooldown.Splash.anchor`, the Secondary Splash window) and `options` (`ForteXorcistOptionsWindow`, only when
+it is already built: the suite never opens it, opening is the `frames` suite's job). A root that does not exist is a SKIP
+with the reason (module disabled, not a Hunter, window not built).
+
+Each root is walked iteratively (`GetChildren` + `GetRegions` as varargs, a visited set so a cycle terminates, a hard cap of
+4000 nodes). Every FontString that is visible with plain non-empty text is measured under `pcall`: `w`/`h` (its box),
+`sw`/`sh` (`GetStringWidth/Height`). **CLIPPED** = `sh > h + 1` (the text needs more height than its box: the
+wrapped-and-clipped signature of a fixed-height string with 2+ lines) or `sw > w + 0.5` (wider than its box). A box with an
+unset/auto height (`h == sh`) is never flagged. A hidden string is ignored; a secret text is skipped and a secret size
+counted as `unmeasured`, never compared.
+
+Result: PASS `<N> strings, 0 clipped`; FAIL `<N> strings, <M> clipped: [text] w.. sw.. h.. sh..` naming up to 4
+clipped strings (text cut to 20 chars; the 160-char detail cap may cut the tail, the data below is complete).
+`T.attach("textfit", ...)` stores per root the first 80 strings as plain data `{ text (<= 24 chars), w, sw, h, sh,
+margin = w - sw, parent = nearest named ancestor or its object type, lines?, clipped? }` plus
+`{ n, clipped, nodes, capped, unmeasured }`, so the real paddings can be read from facts. Read it after a `/reload`:
+
+```
+python3 scripts/fxdev.py commands selftest ooc    # then /reload (or type /fxdev selftest ooc in the game)
+python3 scripts/fxdev.py sv dev --path runs.-1.textfit
+```
+
+The suite is also registered for the armed combat run (`textfit-combat`): the same read-only walk, secret texts/sizes
+skipped. It never creates or shows a frame, opens a window, types or casts. Tests: `tests/test_textfit.lua` (stub nodes
+for the rule, the cycle, the cap, secrets and attach; the real Timer display with an inserted row must report N > 0 and 0
+clipped in the simulator). What only the real client can tell: whether anything is really clipped.
 
 In combat only `status`, `panel`, `shot`, `cdlog off|status` and `selftest combat` (arming) are accepted; everything else is refused.
 

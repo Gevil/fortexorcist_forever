@@ -14,6 +14,7 @@ Suites/ApiList.lua
 Suites/Census.lua
 Suites/Api.lua
 Suites/Frames.lua
+Suites/TextFit.lua
 Suites/Persistence.lua
 Suites/Data.lua
 Suites/Errors.lua
