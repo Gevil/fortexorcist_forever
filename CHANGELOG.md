@@ -12,6 +12,12 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## [1.1.3] - 2026-12-07
+
+- **Spell Timer: the time column is no longer cut off** ("3:...", "1...", "2:..." on every bar since 1.1.0). The outline added in 1.1.0 makes the real game draw the time text slightly wider than the width the bar measured for it, so the last characters wrapped out of sight. The time column now measures the outlined text, adds 4 px of room, and never wraps. The name column is 8 px narrower as a result.
+
+---
+
 ## [1.1.2] - 2026-12-06
 
 - **Cooldown bar: icons that finish together now spread UPWARD by default**, so they can no longer cover the Hunter swing bar that sits just below the cooldown bar. A new **Icon lanes** choice on the Cooldown page (Size and look) lets you pick Above the bar (default), Both sides, or Below the bar.

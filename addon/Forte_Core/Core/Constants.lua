@@ -5,7 +5,7 @@ local FX = ForteXorcist
 FX.CONST = {
     ADDON_NAME = "Forte_Core",
     ADDON_DISPLAY = "ForteXorcist",
-    VERSION = "1.1.2",
+    VERSION = "1.1.3",
 
     SLASH_COMMANDS = { "/fx", "/fortexorcist" },
 
