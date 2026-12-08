@@ -148,6 +148,7 @@ local function checkColumn(label, r, layout)
         "%s: text %q column %.2f < layout %.2f + margin %d", label, text,
         r.timeFS._fxW, need - MARGIN, MARGIN))
     assertEquals(false, r.timeFS._fxWrap, label .. " word wrap is off")
+    assertEquals(false, r.nameFS._fxWrap, label .. " the name text never wraps")
     assertTrue(hasOutline(r.timeFS), label .. " time text keeps OUTLINE")
     assertTrue(hasOutline(r.dummy), label .. " the measuring string carries OUTLINE")
 end

@@ -1201,8 +1201,12 @@ function M:OnEvent(event, a1, a2, a3, a4)
             if cleanup then
                 for i = 1, Rows.rows_n do
                     local row = Rows.rows[i]
+                    -- Rows keep the token "target" after a target switch: a stamped
+                    -- identity that is not the current target's means the dead unit
+                    -- is someone else; an unreadable identity fails open (fades).
                     if row and row.state <= Laws.NORMAL
-                        and row.unitToken == "target" then
+                        and row.unitToken == "target"
+                        and FX.Timer.Reconcile:TokenHoldsRowUnit(row, "target") then
                         Rows:Fade(row, Laws.REMOVE, GetTime())
                     end
                 end

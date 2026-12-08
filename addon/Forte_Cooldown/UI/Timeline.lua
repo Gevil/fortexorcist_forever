@@ -329,12 +329,17 @@ local DEFAULT = { point = "CENTER", relPoint = "CENTER", x = 0, y = -150, locked
 --- one and overlaps (the honest degraded state).
 local LANE_MAX = 3
 local LANE_GAP = 2         -- px of clear air between two icons (same lane along the axis, adjacent lanes across it)
+-- An icon's "0:30" time text is ~22 px wide and hangs out of an icon narrower
+-- than that, so same-lane neighbours must clear the text, not just the icon:
+-- the along-axis footprint is never below 24 (the default icon size: default layouts are unchanged).
+local LANE_FOOT_MIN = 24
 local LANE_PATTERNS = {
     up   = { [0] = 0, 1, 2, 3 },
     both = { [0] = 0, 1, -1, 2 },
     down = { [0] = 0, -1, -2, -3 },
 }
 D.LANE_GAP = LANE_GAP
+D.LANE_FOOT_MIN = LANE_FOOT_MIN
 
 -- Scratch for the per-frame lane pass (module scope: nothing is allocated per
 -- frame). `laneOrder` holds the bound slots ordered along the axis; it is
@@ -2332,10 +2337,13 @@ end
 --- each icon in axis order takes the lowest AVAILABLE lane (_laneOK: on
 --- screen) whose previous icon's far edge, plus LANE_GAP, is at or before
 --- this icon's near edge; no free available lane -> the highest available
---- lane (_laneTop; overlap accepted). Writes `slot._cl`; allocates nothing.
+--- lane (_laneTop; overlap accepted). An icon's along-axis footprint is its
+--- size, but never below LANE_FOOT_MIN, so its timer text clears the next icon.
+--- Writes `slot._cl`; allocates nothing.
 function D:_AssignLanes(n)
     local slots = self._islot
     local ih = iconSize()
+    local foot = ih < LANE_FOOT_MIN and LANE_FOOT_MIN or ih
     for i = 1, n do
         local slot = slots[i]
         local x = slot._mx
@@ -2360,7 +2368,7 @@ function D:_AssignLanes(n)
                 break
             end
         end
-        laneEnd[lane] = x + ih
+        laneEnd[lane] = x + foot
         slot._cl = lane
         if lane > 0 then laned = true end
     end

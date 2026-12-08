@@ -206,6 +206,10 @@ function Reconcile:SweepRow(row, token, filter, now)
     local byName = readers and readers.byName
     local aura, how = call(self, byName, token, row.name, filter)
     if how == "absent" then
+        -- The REMOVE husk of a row already judged keeps being swept every 0.5 s
+        -- while it fades; a second visit must not judge it again (one retired
+        -- row, one break).
+        if row.state == Laws.REMOVE then return nil end
         -- The removal half (:1207's "dont remove if only maxlag left" and the
         -- :1353-1363 purge live in Rows:OnAuraAbsent, with the BuffDelay grace)
         local verdict = r:OnAuraAbsent(row, now)
@@ -271,13 +275,15 @@ end
 --- (the aura is on the OLD target, not on you) and fade red. Identity first
 --- (the stamped guid), the cast's plain target name second; anything
 --- unreadable answers true, i.e. the old behaviour.
-local function tokenHoldsRowUnit(self, row, token)
+local function tokenHoldsRowUnit(self, row, token, identityOnly)
     if token == "player" or row.targetKey == "none" then return true end
     local rowGuid = (type(row.guid) == "string") and row.guid or row.castGuid
     if type(rowGuid) == "string" then
         local g = self:TokenGuid(token)
         if type(g) == "string" then return g == rowGuid end
     end
+    -- (identityOnly: no name evidence; see Reconcile:TokenHoldsRowUnit)
+    if identityOnly then return true end
     local key = row.targetKey
     if type(key) == "string" and key ~= token and type(_G.UnitName) == "function" then
         local ok, name = pcall(_G.UnitName, token)
@@ -285,6 +291,15 @@ local function tokenHoldsRowUnit(self, row, token)
         if type(name) == "string" then return name == key end
     end
     return true
+end
+
+--- The identity law above, for the Module's UNIT_DIED branch (rows keep the
+--- token "target" after a target switch). For deaths the name fallback is no
+--- evidence (a dead or unloaded unit can answer 'Unknown'): only a stamped
+--- guid that differs from the target's proves another unit; everything
+--- unreadable fails open (the row fades, as before).
+function Reconcile:TokenHoldsRowUnit(row, token)
+    return tokenHoldsRowUnit(self, row, token, true)
 end
 
 function Reconcile:SweepUnit(token, filter, now)

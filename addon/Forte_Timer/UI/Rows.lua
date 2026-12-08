@@ -706,6 +706,9 @@ function D:AcquireRow(i)
     nameFS:SetTextColor(1, 1, 1, 1)
     nameFS:SetJustifyH("CENTER")
     nameFS:SetPoint("CENTER", bar, "CENTER", 0, 0)
+    -- One line only: a name wider than its column is clipped, never wrapped
+    -- into a second line that spills out of the 14 px bar (as the time text).
+    if nameFS.SetWordWrap then nameFS:SetWordWrap(false) end
     timeFS:SetTextColor(1, 1, 1, 1)
     timeFS:SetJustifyH("LEFT")
     timeFS:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, 0)

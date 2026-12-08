@@ -114,11 +114,11 @@ item id.
 
 | Module | What you see |
 |---|---|
-| **Cooldown Timer** | One horizontal bar on a power-scale time axis. Icons slide left as cooldowns burn; overlapping icons cross-fade; coloured segment fills, a cast splash and a ready pulse, charge counts, a flash when you try to cast a spell on cooldown (option *Warn*), vertical / flipped / hide-when-empty modes. It also tracks trinkets and potions (`Forte_Items`), weapon enchants and the racials Berserking and Rapid Regeneration. Right-click the bar (without dragging) to open its options page. |
+| **Cooldown Timer** | One horizontal bar on a power-scale time axis. Icons slide left as cooldowns burn; icons that finish together spread into lanes above the bar (setting *Icon lanes*: above, both sides or below; near a screen edge they flip to the side that has room) and only icons that still overlap inside one lane cross-fade; readable scale labels, coloured segment fills, a cast splash and a ready pulse, charge counts, a flash when you try to cast a spell on cooldown (option *Warn*), vertical / flipped / hide-when-empty modes. It also tracks trinkets and potions (`Forte_Items`), weapon enchants and the racials Berserking and Rapid Regeneration. Right-click the bar (without dragging) to open its options page. |
 | **Secondary Splash** | The original's large pop of a cooldown's icon the moment it is ready (off until you tick Enable on its page). |
 | **Spell Timer** | Rows per spell and target, grouped by target, coloured by kind. Own and pet casts are predicted, then corrected from real auras when you are out of combat. Rows are retired when a target dies. |
 | **Messages & Sound** | Fade and break warnings for crowd control (Banish, Fear, Subjugate Demon, Seduction, Polymorph, Sap): a bell about 3 s before it ends and a break sound if it ends early. Optional self messages, a banner, and announcements (see Safety below). |
-| **Options** | `/fx options`: a 16-cell module index (one cell, *Talent Spy*, is a dimmed placeholder that has no page), profile tabs, every setting applies live. |
+| **Options** | `/fx options`: a page index that shows only the pages that apply to your class (a Warlock also sees a dimmed *Talent Spy* placeholder that has no page), profile tabs (the shared one is called *Account-wide*), a Test button for every sound; every setting applies live. |
 
 ### Per class
 
@@ -147,8 +147,8 @@ values the game keeps readable in combat, and corrects itself whenever real valu
 
 | Command | What it does |
 |---|---|
-| `/fx` | prints the version and a pointer to `/fx status` |
-| `/fx status` | version, class, module list, then one status block per module |
+| `/fx` · `/fx help` · `/fx ?` | lists the commands (an unknown word says so and points to `/fx help`) |
+| `/fx status` | a two-line summary (modules running, errors recorded, whether cooldowns and auras read normally in combat), then version, class, module list and one status block per module |
 | `/fx options` (also `config`, `opt`) | open / close the options window |
 | `/fx lock` · `/fx unlock` · `/fx reset` | lock the bars, unlock them for dragging, reset the cooldown bar's position |
 | `/fx reset list` · `/fx reset <module>` · `/fx reset all` | reset a module's settings (or all) to the shipped defaults; asks first. `/fx reset confirm` / `cancel` answer in chat. |
