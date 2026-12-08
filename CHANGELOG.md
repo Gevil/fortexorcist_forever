@@ -12,6 +12,19 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## [1.1.4] - 2026-12-08
+
+Fixes from a round of in-combat testing: the same fights were replayed against 1.0.7, 1.0.10 and this build, and every difference was checked.
+
+- **Spell Timer: killing one enemy no longer removes the bars of another enemy that is still alive.** After you switched target, the death of the new target also faded the bars you had put on the previous one (for example your Serpent Sting on the mob you left). A bar now only goes away with its own target; when the game does not let the add-on tell the two apart, it behaves as before.
+- **Spell Timer: a crowd-control spell that ends early is announced once, not up to six times.** When a crowd-control spell (Freezing Trap, Polymorph, Banish and the like) broke early, the bar's fade-out repeated the "broke early" sound and message on every check. It now happens once per bar.
+- **Cooldown bar: with a custom icon size below 24, a neighbouring icon can no longer cover the end of a timer text** such as "0:30". Icons keep at least 24 px of room along the bar. The default size is unchanged.
+- **Spell Timer:** a spell name too long for its column is cut off on one line instead of wrapping into a second line that spills out of the bar.
+- **Settings: switching off "Per-character profiles" (Profiles page) now works.** It used to fill the chat with about 160 "settings listener failed ... stack overflow" lines and the account-wide profile never turned on. Turning it back on works too.
+- The README and the CurseForge page now describe the icon lanes, the class-specific settings pages and `/fx help`.
+
+---
+
 ## [1.1.3] - 2026-12-07
 
 - **Spell Timer: the time column is no longer cut off** ("3:...", "1...", "2:..." on every bar since 1.1.0). The outline added in 1.1.0 makes the real game draw the time text slightly wider than the width the bar measured for it, so the last characters wrapped out of sight. The time column now measures the outlined text, adds 4 px of room, and never wraps. The name column is 8 px narrower as a result.

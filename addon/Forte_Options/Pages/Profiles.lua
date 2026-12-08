@@ -70,17 +70,26 @@ local function pushSharing()
 end
 
 local wired = false
+-- True while the sharing mode is being switched: the mode is the truth, the
+-- mirror only shows it. The profile switch re-applies the mirror itself, so
+-- notifications that arrive during the switch must not switch the mode again.
+local switching = false
 local function ensureWiring()
     if wired then return end
     wired = true
     S:OnChange(M, function(key, value)
-        if key ~= "PerCharacter" then return end
+        if key ~= "PerCharacter" or switching then return end
         -- The m4 law: the store row is the mirror, the mode is the truth. A
         -- profile switch re-reads the mirror through ApplyLive, so the mode
         -- a profile was last used under is what its row shows.
         if P.IsPerCharacter() == (not not value) then return end
-        P.SetPerCharacter(value)
-        pushSharing()
+        switching = true
+        local ok, err = pcall(function()
+            P.SetPerCharacter(value)
+            pushSharing()
+        end)
+        switching = false
+        if not ok then error(err, 0) end
         if O.RefreshProfileTabs then O:RefreshProfileTabs() end
         if O.RefreshAllPages then O:RefreshAllPages() end
     end)

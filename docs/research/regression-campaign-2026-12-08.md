@@ -88,7 +88,45 @@ extends but never moves the state out of REMOVE; the next sweep after the husk i
 fresh row. Cast-born rows are not affected (`InsertFromCast` resets the whole row). Not reproduced.
 
 ### Options, commands, Messages
-(pending: see the end of this file once the report is in)
+Slash commands (in combat, both trees), Profiles, Sound, Messages / Announce and the Options pages
+(row dump of 383 old vs 379 current rows). Every difference is intended; nothing raised.
+
+- `/fx help` and bare `/fx` list the commands, unknown words say so (safe for odd input such as
+  `%d%s%q`); `/fx status` starts with the summary line; `/fx lock` / `unlock` say what they do; the
+  Test Mode texts are plain (1.0.10 printed swapped numbers in its ON line: "9 synthetic rows over 0
+  feeders (2 live rows cleared)"; the 1.1.0 line is right: "9 demo rows on 2 bars (0 real rows cleared)").
+  `/fx test` refuses in combat, a combat start scrubs the demo, `reset <module>` / `reset all` ask
+  first through the real popup.
+- Profiles: create, copy, use, tab switching in combat, the Account-wide tab, delete (asks first, falls
+  back, last-profile guard), reset rows; the saved-variable shape after a scripted sequence is
+  identical to 1.0.10 (schema 3, no default-equal stored keys).
+- Sound: six Test buttons (new in 1.1.0), "Repeat (times)", section titles without "(new)", defaults
+  identical, one plain chat line for every failing play, repeat cap 9. The row reset icon repaints the
+  path and repeat boxes (1.0.10 left 83 stale widgets of every kind after a row reset; the 1.1.2
+  repaint fix covers all row kinds, not only dropdowns as the changelog says).
+- Messages / Announce (8 of 8 on both trees, transcripts identical): all 95 announce switches ship OFF; a
+  whole combat scenario on a default install sends 0 chat lines (raid, party, no group, lockdown); with
+  a row's two boxes on, each of 190 switches sends exactly one line on the right channel; lockdown
+  sends 0; `CHANNEL11` / `bogus` / empty send nothing; secret, absent or raising `C_ChatInfo` and CVar
+  predicates never raise and only a plain true locks.
+- Pages removed or added in 1.1.x: `Hunter.ShowLatency` (documented), the class frame-level rows now show
+  only for their class, `Cooldown.LaneSide` and the six Test buttons are new, `CooldownStrata`,
+  `SplashStrata`, `TimerStrata` became dropdowns; labels, tips and section names were reworded.
+
+**One real bug found, older than 1.1.x, fixed in 1.1.4:** ticking off "Per-character profiles" overflowed
+the stack (about 160 "settings listener failed ... stack overflow" chat lines) and sharing never turned
+on. The checkbox's change listener calls `P.SetPerCharacter(false)`; the profile switch re-applies every
+key, including the mirror key `Profiles.PerCharacter` itself; the empty shared profile every fresh install
+has answers the mirror's default (true), which fires the listener again, which switches back, and so on.
+A re-entrancy guard in `Pages/Profiles.lua` (the mode is the truth, the mirror only shows it) ends it.
+Same on 1.0.10.
+
+Not confirmed (the simulator's per-call cost killed the runs at 300 s): Options layout features (fold
+state, tip overlap, tile strip, swatch and checkbox rows) and window mechanics (scroll, fold-all, ESC,
+drag, strata); two `Cooldown.BarColor` "widget stale" lines are a simulator artefact (the swatch's
+`GetVertexColor` reads white). Latent, identical to 1.0.10, unconfirmed: `LayoutPage` does not re-clamp the
+scroll offset after folding every section while scrolled down (a blank view); a Repeat box keeps showing
+"12" after the store clamped it to 9.
 
 ## Known limits, not fixed (decisions recorded)
 
