@@ -12,6 +12,14 @@ simulators and uiforever.com and, from 2026-11-06, in the live game.
 
 ---
 
+## [1.1.5] - 2026-12-24
+
+- **Cooldown bar: your spells are found at every level again** (reported on a Priest: "0 spells known", an empty bar). The add-on only recognised the highest rank of each spell, so below that rank it found nothing. It now reads your spellbook, so the rank you actually have counts.
+- **Cooldown bar: with "Auto-hide when no cooldowns", the ready pulse now plays for the last cooldown too.** Before, the bar hid in the same moment and the pulse never showed. The pulse is now also drawn above the bar's icons and follows the bar's frame level.
+- **Game data to build 1.60.1.71619** (Blizzard hotfixes up to 2026-12-23): **Riptide** cooldown 12 s -> 8 s; **Spearing Strike** 20 s -> 15 s; **Sniper Shot** ranks share their 15 s cooldown. Item and trinket cooldowns are unchanged.
+
+---
+
 ## [1.1.4] - 2026-12-08
 
 Fixes from a round of in-combat testing: the same fights were replayed against 1.0.7, 1.0.10 and this build, and every difference was checked.

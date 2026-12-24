@@ -1627,7 +1627,8 @@ function D:UpdateVisibility()
         show = (type(InCombatLockdown) == "function")
             and InCombatLockdown() and true or false
     end
-    if show and FS.hideZero and (self._lastCount or 0) <= 0 then
+    if show and FS.hideZero and (self._lastCount or 0) <= 0
+        and not self._pulseHold then
         show = false
     end
     if self._shown == show then return end
@@ -2064,6 +2065,7 @@ function D:SpawnSplash(cx, texPath, col, now)
     -- ReflowEffects re-anchors it when the mode or the size moves.
     s._off = cx
     local ox, oy = axisOffset(cx)
+    s.frame:SetFrameStrata(self.anchor:GetFrameStrata())   -- the bar's strata
     s.frame:SetPoint("CENTER", self.anchor, "CENTER", ox, oy)
     s._endAt = now + S.SplashSeconds
     self:_SplashCurve(s, 1)              -- t = 0: size 0, alpha SplashAlpha
@@ -2072,6 +2074,21 @@ function D:SpawnSplash(cx, texPath, col, now)
     -- rendered frame while the splash is shown, from GetTime (never an
     -- accumulated elapsed), and the script leaves with the splash.
     s.frame:SetScript("OnUpdate", s.onUpdate)
+end
+
+--- True while a ready pulse is queued for a drawn slot or still fading: the
+--- auto-hide (HideZero) keeps the bar up until it is over.
+function D:_PulsePending(now)
+    if not S.SplashOn then return false end
+    for name, endAt in pairs(self._ready) do
+        if endAt > now and self._byName[name] then return true end
+    end
+    local pool = self.pulsePool
+    for i = 1, #pool do
+        local endAt = pool[i]._endAt
+        if endAt and endAt > now then return true end
+    end
+    return false
 end
 
 --- End-of-cooldown pulse: the source's SAME t15==-1 expiry curve
@@ -2117,6 +2134,10 @@ function D:SpawnPulse(name, texPath, col, endAt)
     s.tex:SetTexture(texPath or QUESTION_ICON)
     s.spark:SetVertexColor(fixIntensity(col[1], col[2], col[3]))  -- :1407, :1418
     if texPath and S.SparkOn then s.spark:Show() else s.spark:Hide() end
+    -- On the bar's own strata (the Advanced page's Frame level) and above its
+    -- segments and icons, which otherwise cover the pulse at the origin.
+    s.frame:SetFrameStrata(self.anchor:GetFrameStrata())
+    s.frame:SetFrameLevel(self.anchor:GetFrameLevel() + 10)
     s.frame:ClearAllPoints()
     -- Issue #1 evidence (docs/reference-functional-spec.md CD-08 "pre-computes
     -- the icon's end-of-bar geometry", CD-23 "the row lives until t<=-1"):
@@ -2462,6 +2483,10 @@ function D:Update(entries, now)
     -- the bar shows again on the very pass its first entry lands, with
     -- nothing but this normal feed driving it.
     self._lastCount = n
+    -- Auto-hide waits for the ready pulse (issue #1): the pulse of the last
+    -- cooldown sits at the bar's origin, and hiding in the same pass that
+    -- popped it meant it was never drawn.
+    self._pulseHold = self:_PulsePending(now)
     -- Enable / Hide-when-out-of-combat / HideZero ride this 10 Hz pass (cheap
     -- and dirty-checked): the bar self-heals on combat transitions. A hidden
     -- bar spends no draw work; the transient splash/pulse timers keep

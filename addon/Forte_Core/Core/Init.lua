@@ -323,14 +323,21 @@ bootstrap:SetScript("OnEvent", function(_, event, addonName)
         -- The login fallback: a no-op when PLAYER_LOGIN reached us (the
         -- normal order), the whole login pass when it did not. See
         -- FX.RunLoginPass.
+        -- (the fallback path of the PLAYER_LOGIN registration below; idempotent)
+        pcall(bootstrap.RegisterEvent, bootstrap, "SPELLS_CHANGED")
         FX.RunLoginPass()
         -- Zone-in re-read (the login capture inside FX.RunLoginPass is the
         -- first one): the uiforever T4 artifact class guard, see
         -- FX.RefreshPlayerClass.
         FX.RefreshPlayerClass()
     elseif event == "PLAYER_LOGIN" then
+        -- Registered here, not at file scope: the spellbook cache of
+        -- FX.Compat.SpellBook is stale the moment spells change.
+        pcall(bootstrap.RegisterEvent, bootstrap, "SPELLS_CHANGED")
         -- The normal login driver; FX.RunLoginPass is one-shot, so the
         -- PLAYER_ENTERING_WORLD leg above can never repeat this work.
         FX.RunLoginPass()
+    elseif event == "SPELLS_CHANGED" then
+        FX.Compat.ForgetSpellBook()
     end
 end)

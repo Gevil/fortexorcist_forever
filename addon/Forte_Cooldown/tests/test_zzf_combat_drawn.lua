@@ -631,7 +631,7 @@ scenario(function()
 end))
 
 -- ========================================================== visibility ====
-test("Auto-hide (HideZero): hidden with nothing on the bar, shown on the pass the first cooldown lands, hidden again when the last pops; no motion script while hidden",
+test("Auto-hide (HideZero): hidden with nothing on the bar, shown on the pass the first cooldown lands, hidden again after the last ready pulse; no motion script while hidden",
 scenario(function()
     local at = BASE + 80000
     with({ { "Cooldown", "HideZero", true } }, function()
@@ -649,6 +649,10 @@ scenario(function()
         assertNotNil(Display._byName["Bestial Wrath"])
         clock = at + 0.1 + 121
         M:Tick(clock)                                   -- Sweep pops it
+        -- issue #1: the bar stays for the last cooldown's ready pulse, then hides
+        assertTrue(Display.anchor:IsShown(), "up while the last ready pulse plays")
+        clock = clock + 1.5
+        M:Tick(clock)
         assertFalse(Display.anchor:IsShown(), "nothing left: hidden again")
     end)
 end))

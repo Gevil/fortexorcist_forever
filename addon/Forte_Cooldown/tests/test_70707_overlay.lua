@@ -513,8 +513,10 @@ function()
         { cooldownMs = 15000, cooldownCategory = 44, rank = "Rank 3" })
     pin("Warrior", "Rend", 11574,
         { durationMs = 21000, tickEvery = 3, gcdMs = 1500, rank = "Rank 7" })
+    -- GCD 1 s -> 1.5 s in the live data (unlisted; client 71619,
+    -- docs/research/forever-changes-2026-12-24.md).
     pin("Warrior", "Reckless Swings", 1329555,
-        { cooldownMs = 15000, durationMs = 8000, gcdMs = 1000 })
+        { cooldownMs = 15000, durationMs = 8000, gcdMs = 1500 })
     pin("Warrior", "Gore Drinker", 1323969, { durationMs = 8000, noTarget = true })
     for _, gone in ipairs({ "Cripple", "Cheat Death", "Howling Blade",
                             "Spell Vulnerability", "Retaliate", "Deep Wounds",

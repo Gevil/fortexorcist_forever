@@ -96,6 +96,7 @@ end
 --- resolution by the client's name (a Rank 2 hunter knows 1293525, not the
 --- data's Rank 4 id).
 local function isKnown(dataId)
+    if FX.Compat.SpellBookID(SPELL) then return true end   -- the rank you have
     local ids = {}
     local Locale = FX.Locale
     local ranked = Locale and Locale.RankIDsForName and Locale.RankIDsForName(SPELL)

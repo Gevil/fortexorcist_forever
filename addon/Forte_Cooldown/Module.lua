@@ -117,11 +117,13 @@ local function requestRescan()
     end)
 end
 
---- Can the player cast this spell? C_Spell resolves a name to exactly the
---- rank this character knows (that's why the Engine keys by name), and
---- IsPlayerSpell filters out name-squatters like trinket procs and trade
---- skills that share a name with a class spell.
+--- Can the player cast this spell? The spellbook answers first: it lists the
+--- rank this character has, where the generated data carries only the top
+--- rank, so below it every id test says no (issue #5: a Priest's bar tracked
+--- nothing). The id and name paths stay for what the book does not list, and
+--- IsPlayerSpell filters out name-squatters like trinket procs.
 local function isKnown(name)
+    if FX.Compat.SpellBookID(name) then return true end
     -- H1 Localization: the name path (C_Spell.GetSpellInfo("Rapid Fire"))
     -- resolves against the CLIENT's localized name table, so on a non-enUS
     -- client it returns nil and every known filter dies. The generated data
@@ -185,9 +187,12 @@ local function readKey(name)
     local key = name
     if Locale and Locale.IsEnglish then
         local english = Locale.IsEnglish()
+        local bookID = FX.Compat.SpellBookID(name)
         if not english then
             local ids = Locale.RankIDsForName(name)
-            if ids then
+            if bookID then
+                key = bookID            -- the exact rank this character has
+            elseif ids then
                 key = ids[1]
                 for i = 1, #ids do
                     if FX.Compat.IsPlayerSpell(ids[i]) then
@@ -198,6 +203,13 @@ local function readKey(name)
             elseif FX.L then
                 key = FX.L(name)
             end
+        elseif bookID then
+            -- English reads stay by name; only a name the client cannot
+            -- resolve falls back to the book's id (the reads would be nil).
+            local ok, info = pcall(function()
+                return C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
+            end)
+            if ok and not info then key = bookID end
         end
     end
     readKeyCache[name] = key
@@ -566,6 +578,7 @@ local function rebuildBody()
     -- the recorded source so Build's isKnown calls repopulate it (nil =
     -- no source answered during this Rebuild).
     FX.Compat.isPlayerSpellSource = nil
+    FX.Compat.ForgetSpellBook()
     -- The known-spell set is a fresh question now, so the memoized locale-
     -- safe read keys are (H1b: they ride IsPlayerSpell).
     wipe(readKeyCache)
@@ -599,12 +612,18 @@ local function rebuildBody()
     -- truthy in Lua, so the `not n` branch above cannot carry this: say it
     -- out loud, naming the source, once per session -- an empty bar is
     -- otherwise indistinguishable from "nothing to show".
-    if n == 0 and not zeroShown then
+    -- An unfilled spellbook (login, before SPELLS_CHANGED) is no verdict: the
+    -- later rebuild answers. With a filled book (or no book API) say it once.
+    local inBook = 0
+    for _ in pairs(FX.Compat.SpellBook()) do inBook = inBook + 1 end
+    local bookPending = inBook == 0 and _G.C_SpellBook
+        and _G.C_SpellBook.GetNumSpellBookSkillLines ~= nil
+    if n == 0 and not zeroShown and not bookPending then
         zeroShown = true
         FX.Print("cooldowns: 0 spells known - spell-known check via "
             .. tostring(FX.Compat.isPlayerSpellSource
                 or "none (IsPlayerSpell and C_SpellBook absent)")
-            .. "; report this")
+            .. ", spellbook lists " .. inBook .. "; report this")
     end
     -- Multi-charge detection: a live C_Spell.GetSpellCharges sweep marks
     -- tracked spells whose (NeverSecret) maxCharges is > 1. Runtime facts,
@@ -1053,7 +1072,9 @@ function M:OnEnable()
             -- Refresh FIRST so this pass sees the mode it is about to run in.
             M:RefreshSecretState()
             M:ReadAll()
-        elseif event == "SPELLS_CHANGED" then
+        elseif event == "SPELLS_CHANGED" or event == "PLAYER_ENTERING_WORLD" then
+            -- PEW too: a spellbook still empty at login is filled by now, and
+            -- SPELLS_CHANGED is not promised to fire after it (issue #5).
             if not rebuildPending then
                 rebuildPending = true
                 C_Timer.After(REBUILD_DEBOUNCE, function()
@@ -1061,8 +1082,8 @@ function M:OnEnable()
                     M:Rebuild()
                 end)
             end
-        elseif event == "PLAYER_ENTERING_WORLD"
-            or event == "BAG_UPDATE_COOLDOWN"
+            if event == "PLAYER_ENTERING_WORLD" then requestRescan() end
+        elseif event == "BAG_UPDATE_COOLDOWN"
             or event == "PLAYER_EQUIPMENT_CHANGED"
             or event == "BAG_UPDATE_DELAYED" then
             -- Inventory changed (loot, equip, a drunk potion's slot, zone-in
@@ -1208,8 +1229,10 @@ function M:Status()
     -- M4: the /fx status probe for the spell-known gate. "not probed"
     -- means IsPlayerSpell/chain was never consulted; the fallback names
     -- say the legacy IsPlayerSpell global was absent on this client.
-    FX.Print(string.format("spell-known check: %s",
-        tostring(FX.Compat.isPlayerSpellSource or "not probed")))
+    local inBook = 0
+    for _ in pairs(FX.Compat.SpellBook()) do inBook = inBook + 1 end
+    FX.Print(string.format("spell-known check: %s, spellbook lists %d",
+        tostring(FX.Compat.isPlayerSpellSource or "not probed"), inBook))
     -- The cached secrecy mode (launch-day probe #1,
     -- docs/research/secrets-unknowns.md §5 "Remaining live probe"): type
     -- abbreviations are combat / encounter / cooldowns / auras. `nil` means

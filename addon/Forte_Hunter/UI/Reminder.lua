@@ -216,6 +216,11 @@ function R:IconName()
     -- generic first entry, Beast, is not in every spellbook), else the first.
     local names = FX.Hunter.Tools and FX.Hunter.Tools.aspectNames
     local byName = FX.Data and FX.Data.HunterByName
+    if names and FX.Compat and FX.Compat.SpellBookID then
+        for i = 1, #names do
+            if FX.Compat.SpellBookID(names[i]) then return names[i] end
+        end
+    end
     if names and byName and FX.Compat and FX.Compat.IsPlayerSpell then
         for i = 1, #names do
             local id = byName[names[i]]

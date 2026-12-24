@@ -259,6 +259,64 @@ function Compat.IsPlayerSpell(spellID)
     return false
 end
 
+-- The player's spellbook, client name -> the spellID the book lists (the rank
+-- this character really has). The generated data carries only the TOP rank of
+-- each spell, so "do I know it" must not hang on that id alone: below the top
+-- ranks every id test answers false (issue #5: a Priest's bar tracked 0).
+local spellBook          -- cached only once it has entries (empty at login)
+
+--- Every learned spell of the player's book. FutureSpell entries (greyed,
+--- not yet learned) and off-spec entries are not learned spells. Every read is
+--- pcall'd and classified plain; no API = an empty table.
+function Compat.SpellBook()
+    if spellBook then return spellBook end
+    local found, any = {}, false
+    local CSB = _G.C_SpellBook
+    if not (CSB and CSB.GetNumSpellBookSkillLines and CSB.GetSpellBookSkillLineInfo
+        and CSB.GetSpellBookItemInfo) then
+        return found
+    end
+    local E = _G.Enum
+    local bank = (E and E.SpellBookSpellBank and E.SpellBookSpellBank.Player) or 0
+    local learned = (E and E.SpellBookItemType and E.SpellBookItemType.Spell) or 1
+    local okN, lines = pcall(CSB.GetNumSpellBookSkillLines)
+    lines = okN and Compat.PlainOrNil(lines) or 0
+    for line = 1, lines do
+        local okL, info = pcall(CSB.GetSpellBookSkillLineInfo, line)
+        local first = okL and info and Compat.PlainOrNil(info.itemIndexOffset)
+        local count = okL and info and Compat.PlainOrNil(info.numSpellBookItems)
+        if type(first) == "number" and type(count) == "number" then
+            for slot = first + 1, first + count do
+                local okI, item = pcall(CSB.GetSpellBookItemInfo, slot, bank)
+                if okI and item and Compat.PlainOrNil(item.itemType) == learned
+                    and Compat.PlainOrNil(item.isOffSpec) ~= true then
+                    local name = Compat.PlainOrNil(item.name)
+                    local id = Compat.PlainOrNil(item.spellID)
+                    if type(name) == "string" and type(id) == "number" then
+                        found[name], any = id, true
+                    end
+                end
+            end
+        end
+    end
+    if any then spellBook = found end
+    return found
+end
+
+--- The book's spellID for a data (English) spell name, or nil when the
+--- character has not learned it. The book speaks the client's language.
+function Compat.SpellBookID(name)
+    if type(name) ~= "string" then return nil end
+    local book = Compat.SpellBook()
+    local id = book[name]
+    if id then return id end
+    local localName = FX.Locale and FX.Locale.LocalizedName and FX.Locale.LocalizedName(name)
+    return localName and book[localName] or nil
+end
+
+--- Drop the cached book (SPELLS_CHANGED, a rebuild, a class change).
+function Compat.ForgetSpellBook() spellBook = nil end
+
 -- Item seams (Forte_Cooldown/Core/Items.lua). Evidence (review m2
 -- corrected): the wow-ui-sim probe (2026-11-01: C_Item.{GetItemCooldown,
 -- GetItemInfoInstant, GetItemInfo, GetItemIconByID, GetItemID},
